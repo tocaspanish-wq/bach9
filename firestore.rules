@@ -1,0 +1,26 @@
+rules_version = '2';
+// Paste these into Firebase console > Firestore Database > Rules, then Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // One document per course. Phones must be signed in (the app signs in anonymously).
+    match /courses/{courseId} {
+      allow get, create, update: if request.auth != null;
+      allow delete, list: if false;
+      match /players/{playerId} {
+        allow read, write: if request.auth != null;
+      }
+      match /rounds/{roundId} {
+        allow read, write: if request.auth != null;
+      }
+      // Board posts and comments on rounds
+      match /comments/{commentId} {
+        allow read, write: if request.auth != null;
+      }
+      // Photos (tee views, photos on posts and rounds), one compressed image per document
+      match /photos/{photoId} {
+        allow read, delete: if request.auth != null;
+        allow create, update: if request.auth != null && request.resource.data.data is string && request.resource.data.data.size() < 1000000;
+      }
+    }
+  }
+}
