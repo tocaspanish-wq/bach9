@@ -1,4 +1,4 @@
-# Backyard Disc Golf
+# The Bach9
 
 A phone app (installable web app) for a private backyard disc golf course: live GPS and compass on hole maps, scorecards with cardmates, player profiles with best rounds and ratings, a clubhouse board with comments, and a course editor.
 
@@ -16,11 +16,11 @@ A phone app (installable web app) for a private backyard disc golf course: live 
 
 ## Turning on sync across phones (Firebase, free)
 1. Go to https://console.firebase.google.com, sign in with a Google account, and **Create a project**. Google Analytics can be off.
-2. Left menu, **Build → Firestore Database → Create database**. If asked for an edition, pick **Standard**. Location: a United States one (for example nam5). Start in **production mode**.
+2. Left menu, **Databases & Storage → Firestore → Create database** (or type Firestore in **Search for products**). If asked for an edition, pick **Standard**. Location: a United States one (for example nam5). Start in **production mode**.
 3. In Firestore, open the **Rules** tab, replace everything with the contents of `firestore.rules`, and **Publish**.
-4. **Build → Authentication → Get started**. On **Sign-in method**, pick **Anonymous**, switch it on, **Save**.
+4. Left menu, **Security → Authentication → Get started**. On **Sign-in method**, pick **Anonymous**, switch it on, **Save**.
 5. Still in Authentication, **Settings → Authorized domains → Add domain**: `<your-username>.github.io` (no https, no folder).
-6. **Gear icon → Project settings → General → Your apps →** the web icon `</>`. Give it a nickname, leave Hosting unticked, **Register app**, and copy the `firebaseConfig` block.
+6. **Project Overview → + Add app →** the web icon `</>`. Give it a nickname, leave Hosting unticked, **Register app**, and copy the `firebaseConfig` block.
 7. In GitHub, open `config.js`, click the pencil, replace `null` after `firebase:` with what you copied (from `{` to `}`), and **Commit changes**.
 8. Wait a minute, open the app link, and tap **Setting up a brand-new course? Start one here**, then **Set up the course**.
 9. **Edit → Settings → Share the invite** and send the link to your group.
@@ -56,6 +56,7 @@ Each hole and the GPS distance to the basket show a "plays like" distance, using
 ## Photos
 - **Tee photos:** in Edit, open a hole and tap **Add a photo from the tee**. Take it standing on the pad, facing the basket. Players see it on the hole page and during a round, and can tap it to see it full screen.
 - **Posts and rounds:** the camera button in any comment box (the Clubhouse board, or the comments on a finished round) adds up to 4 photos per post.
+- **The wedding photo:** sits at the bottom of the Course page, and pops up on the Round complete screen for an ace, a new personal best, or the first round finished on a phone. To swap it, replace `img/wedding.jpg` and `img/wedding-360.jpg` (both square).
 
 ## Getting around the map
 The Course tab map can be dragged, pinched and twisted with two fingers. The square button recentres it. Double-tap does the same.

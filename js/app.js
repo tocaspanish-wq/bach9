@@ -123,7 +123,7 @@ function migrate(c) {
     L.holes.forEach(h => { h.mandos = h.mandos || []; h.par = h.par || 2; h.note = h.note || ''; if (h.path && !Array.isArray(h.path)) delete h.path; });
   });
   c.features = c.features.map(migrateFeature);
-  c.units = c.units === 'm' ? 'm' : 'ft'; c.name = c.name || 'Backyard Course';
+  c.units = c.units === 'm' ? 'm' : 'ft'; c.name = !c.name || c.name === 'Backyard Course' ? 'The Bach9' : c.name;
   if (!c.origin && S.defaultCourse) c.origin = S.defaultCourse.origin;
   return relink(c, S.course ? pickLayout(c) : null);
 }
@@ -459,29 +459,39 @@ function viewHome() {
   const c = S.course;
   if (!c) {
     app().innerHTML = S.courseMissing ? (ls.get('dg.owner', null) === Store.courseId || !S.cloud
-      ? `<div class="page"><header class="ph"><h1>Backyard Disc Golf</h1>${syncHTML()}</header><div class="card pad"><h3>Set up the shared course</h3><p class="muted">Nothing is saved in the shared course yet. Once it's set up, everyone you invite sees the same course, scores and posts.</p>${Store.localSnapshot() ? `<button class="cta" data-act="seed">Start from this phone's course and rounds</button><button class="btn wide" data-act="seed-fresh" style="margin-top:10px">Start fresh from the yard map</button><p class="fine">This phone already has a course and rounds saved from testing. Start fresh to leave them behind.</p>` : '<button class="cta" data-act="seed-fresh">Set up the course</button>'}</div></div>`
-      : `<div class="page"><header class="ph"><h1>Backyard Disc Golf</h1>${syncHTML()}</header><div class="card pad"><h3>No course on this invite yet</h3><p class="muted">The link opened, but there's no course behind it. Check you have the latest link from whoever runs the course.</p><button class="cta" data-act="lock-other">Use a different invite</button><button class="link" data-act="seed-fresh" style="margin-top:8px">I'm setting up this course myself</button></div></div>`)
-      : `<div class="page"><header class="ph"><h1>Backyard Disc Golf</h1>${syncHTML()}</header><div class="skel"></div><div class="skel s2"></div></div>`;
+      ? `<div class="page"><header class="ph"><h1>The Bach9</h1>${syncHTML()}</header><div class="card pad"><h3>Set up the shared course</h3><p class="muted">Nothing is saved in the shared course yet. Once it's set up, everyone you invite sees the same course, scores and posts.</p>${Store.localSnapshot() ? `<button class="cta" data-act="seed">Start from this phone's course and rounds</button><button class="btn wide" data-act="seed-fresh" style="margin-top:10px">Start fresh from the yard map</button><p class="fine">This phone already has a course and rounds saved from testing. Start fresh to leave them behind.</p>` : '<button class="cta" data-act="seed-fresh">Set up the course</button>'}</div></div>`
+      : `<div class="page"><header class="ph"><h1>The Bach9</h1>${syncHTML()}</header><div class="card pad"><h3>No course on this invite yet</h3><p class="muted">The link opened, but there's no course behind it. Check you have the latest link from whoever runs the course.</p><button class="cta" data-act="lock-other">Use a different invite</button><button class="link" data-act="seed-fresh" style="margin-top:8px">I'm setting up this course myself</button></div></div>`)
+      : `<div class="page"><header class="ph"><h1>The Bach9</h1>${syncHTML()}</header><div class="skel"></div><div class="skel s2"></div></div>`;
     return;
   }
   const tt = courseTotals(c); const act = activeRound(); const recent = doneRounds().slice(0, 3);
   let h = `<section class="hero"><div class="mapbox hero-map" id="homeMap"></div>
-<div class="hero-top"><div class="glass hero-card"><h1>${esc(c.name)}</h1><div class="chips-row"><span class="chip-s">${plural(tt.n, 'hole')}</span><span class="chip-s">Par ${tt.par}</span><span class="chip-s">${fd(tt.d)}</span><span class="grow"></span>${syncHTML()}</div></div></div>
+<div class="hero-top"><div class="glass hero-card"><div class="hc-title"><button class="logo-btn" data-act="logo" aria-label="Show the course logo"><img src="icons/logo-192.jpg" alt=""></button><h1>${esc(c.name)}</h1></div><div class="chips-row"><span class="chip-s">${plural(tt.n, 'hole')}</span><span class="chip-s">Par ${tt.par}</span><span class="chip-s">${fd(tt.d)}</span><span class="grow"></span>${syncHTML()}</div></div></div>
 <div class="fabs">${locFab()}${fab('layers', IC.layers, 'Map style')}${fab('map-reset', IC.fit, 'Recentre the map')}${fab('fullmap', IC.expand, 'Open full map')}</div>
 <div class="me-chip glass" hidden></div><div class="map-hint" id="mapHint">Drag, pinch or twist with two fingers</div>
 <div class="hero-bottom">${act ? `<button class="cta glow" data-act="resume" data-id="${esc(act.id)}">${IC.play}Resume round · Hole ${resumeIdx(act) + 1}</button>` : `<button class="cta glow" data-act="start">${IC.play}Start a round</button>`}</div></section>
 <div class="page below">`;
+  h += installCard();
   if (c.draft) h += `<div class="note-card"><b>Placeholder spots.</b> Move the tees and baskets to where they really are in Edit.<div class="row gap"><a class="btn sm pri" href="#edit">Edit course</a><button class="btn sm" data-act="undraft">They're right</button></div></div>`;
   if (act) { const t2 = totals(act); h += `<div class="card pad live"><div class="row"><span class="live-dot"></span><b>Round in progress</b><span class="grow"></span><span class="muted small">${fmtTime(act.startedAt)}</span></div><div class="av-row">${act.players.map(p => { const t = t2.find(x => x.pid === p); return `<span class="av-item">${avatar(p, act, 'sm')}<span>${esc(pname(p, act))}</span><b class="${t.rel > 0 ? 'over' : t.rel < 0 ? 'under' : ''}">${t.thru ? relTxt(t.rel) : '–'}</b></span>`; }).join('')}</div></div>`; }
   h += `<h2 class="sh">Holes<span class="sh-sub">${multiLayout() ? esc(curLayout().name) + ' · ' : ''}Par ${tt.par} · ${fd(tt.d)}</span></h2>${layoutChips()}`;
   h += c.holes.length ? `<div class="hgrid">${c.holes.map((x, i) => holeCard(c, i)).join('')}</div>${holeArt(c)}` : '<div class="card"><p class="empty">No holes yet. Add some in Edit.</p></div>';
   h += `<h2 class="sh">Recent rounds${recent.length ? '<a class="link" href="#club">Clubhouse</a>' : ''}</h2><div class="card list">${recent.length ? recent.map(roundRow).join('') : '<p class="empty">No rounds yet. Your finished rounds land here.</p>'}</div>`;
-  h += installHint() + '</div>';
+  h += `<div class="wed-foot">${polaroid('')}</div>`;
+  h += '</div>';
   app().innerHTML = h;
   const m = mount($('#homeMap'), { label: 'Course map, drag to move around', draw: mv => drawScene(mv, S.course, { showMandos: 'all' }), onTap: key => { if (key && key.startsWith('hole:')) { S.previewIdx = +key.split(':')[1]; go('hole'); } } });
   requestAnimationFrame(() => m.fit(0, coursePts(c), { t: 120, r: 24, b: 96, l: 24 }));
   const mh = $('#mapHint'); const seen = ls.get('dg.mapHint', 0); if (mh) { if (seen >= 3) mh.remove(); else ls.set('dg.mapHint', seen + 1); }
   updateMeChips();
+}
+// The wedding photo. Lives at the bottom of Home, and pops up on the finish screen for an ace, a personal best, or a phone's first round.
+const WED_ALT = 'Wedding day photo, with a Champion Roadrunner where the bride\'s face should be';
+const polaroid = cls => `<button class="pola${cls ? ' ' + cls : ''}" data-act="wedding" aria-label="Open the wedding photo"><span class="pola-tape"></span><img src="img/wedding-360.jpg" alt="${WED_ALT}"><span class="pola-cap">Till death do us par.</span></button>`;
+function wedMoment(r, tt) {
+  for (const t of tt) { const i = (r.scores[t.pid] || []).findIndex(v => v === 1); if (i >= 0) return `${pname(t.pid, r)} aced hole ${i + 1}`; }
+  for (const t of tt) if (compareLine(r, t).startsWith('New personal best')) return `New personal best for ${pname(t.pid, r)}`;
+  return ls.get('dg.wedSeen', false) ? null : 'First round in the books';
 }
 function resumeIdx(r) { const i = r.holes.findIndex((h, j) => r.players.some(p => (r.scores[p] || [])[j] == null)); return i < 0 ? r.holes.length - 1 : i; }
 // Hole cards: a small drawing of each hole, tee at the bottom, basket at the top. The yard drawing is made once (holeArt) and reused by every card.
@@ -517,14 +527,6 @@ function roundRow(r) {
   return `<button class="li" data-act="openround" data-id="${esc(r.id)}"><span class="avs">${tt.slice(0, 3).map(t => avatar(t.pid, r, 'xs')).join('')}</span><span class="grow"><span class="t">${fmtDate(r.startedAt)}${r.status === 'active' ? ' <em class="tag">Live</em>' : ''}</span><span class="m">${tt.map(t => `${esc(pname(t.pid, r))} ${t.thru ? relTxt(t.rel) : '–'}`).join(' · ')}</span></span>${IC.right}</button>`;
 }
 function activeRound() { if (S.active && S.active.status === 'active') return S.active; return S.rounds.find(r => r.status === 'active') || null; }
-let deferredInstall = null;
-function installHint() {
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  if (standalone || ls.get('dg.hideInstall', false)) return '';
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  return `<div class="note-card soft"><b>Put it on your home screen.</b> ${deferredInstall ? 'Install it like an app for full screen and offline play.' : ios ? 'In Safari, tap the Share button, then Add to Home Screen.' : 'Use your browser menu and choose Install app or Add to Home screen.'}<div class="row gap">${deferredInstall ? '<button class="btn sm pri" data-act="install">Install</button>' : ''}<button class="btn sm" data-act="hideinstall">Hide</button></div></div>`;
-}
-
 /* ---------- full map ---------- */
 function viewFullMap() {
   const c = S.course; if (!c) return go('home');
@@ -710,6 +712,8 @@ function viewSummary() {
   const lyr = S.course && S.course.layouts.find(l => l.id === (r.layout || 'main')); const older = lyr && (r.rev || 1) < (lyr.rev || 1);
   h += `<div class="sub-line">${multiLayout() || older ? `${esc(r.layoutName || (lyr && lyr.name) || 'Main')}${older ? ' (earlier version)' : ''} · ` : ''}${plural(r.holes.length, 'hole')} · Par ${par} · ${fd(dd)}</div>`;
   h += '<div class="card list">' + tt.map((t, idx) => { const rt = isActive ? null : ratingOf(r, t.pid); const mx = mixOf(r, t.pid); const cmp = isActive ? '' : compareLine(r, t); return `<div class="li static"><span class="rank">${idx + 1}</span>${avatar(t.pid, r)}<span class="grow"><span class="t">${esc(pname(t.pid, r))}</span><span class="m">${mx.aces ? `${mx.aces} ace · ` : ''}${mx.under} under · ${mx.par} par · ${mx.over} over${!t.complete ? ` · thru ${t.thru}` : ''}</span>${cmp ? `<span class="m em">${esc(cmp)}</span>` : ''}</span><span class="ptot"><b>${t.thru ? t.tot : '–'}</b><em class="${t.rel > 0 ? 'over' : t.rel < 0 ? 'under' : ''}">${t.thru ? relTxt(t.rel) : ''}</em>${rt ? `<small>${rt.rating}${rt.prov ? '*' : ''}</small>` : ''}</span></div>`; }).join('') + '</div>';
+  const wed = celebrate && !isActive ? wedMoment(r, tt) : null;
+  if (wed) { ls.set('dg.wedSeen', true); h += `<div class="card pad wed-card">${polaroid('sm')}<div class="wed-txt"><b>${esc(wed)}</b><span>Some commitments last forever.</span></div></div>`; }
   h += `<h2 class="sh">Scorecard</h2><div class="card scroll">${scorecardHTML(r)}</div>`;
   if (!isActive) h += `<p class="fine">Ratings: 1000 is an average round on this layout. Each stroke better adds ${Math.round(180 / r.holes.length)}, each stroke worse takes ${Math.round(180 / r.holes.length)} away. * means early: fewer than three rounds on this layout, so it compares with par.</p>`;
   if (!isActive) { const cms = S.comments.filter(c => c.round === r.id).sort((a, b) => a.at - b.at); h += `<h2 class="sh">Comments${cms.length ? `<span class="cnt">${cms.length}</span>` : ''}</h2><div class="card pad cm-card">${cms.length ? cms.map(cmHTML).join('') : `<p class="muted small cm-empty">${celebrate ? 'How did it go? Leave a note for the group.' : 'No comments yet. Say something about the round.'}</p>`}${composer(r.id, cms.length ? 'Reply' : 'Add a comment')}</div>`; }
@@ -759,7 +763,7 @@ function composer(roundId, ph) {
 function askName(force) {
   if (S.askedName && !force) return; S.askedName = true;
   const chips = () => S.players.length ? `<p class="muted small">Already played here? Tap your name.</p><div class="pchips">${S.players.map(p => `<button class="pchip" data-me="${esc(p.id)}" aria-pressed="${p.id === meId()}">${avatar(p.id, null, 'sm')}<span>${esc(p.name)}</span></button>`).join('')}</div><label class="f" for="meName">Or add yourself</label>` : '<label class="f" for="meName">Your name</label>';
-  openSheet(`<h2>${force ? 'Who\'s using this phone?' : 'Welcome to the course'}</h2><p class="muted">Your rounds, best scores and comments are saved under your name. Everyone who opens the app sees the same board.</p><div id="meChips">${chips()}</div>
+  openSheet(`${force ? '' : '<button class="sheet-logo" data-act="logo" aria-label="Show the course logo"><img src="icons/logo-192.jpg" alt=""></button>'}<h2>${force ? 'Who\'s using this phone?' : 'Welcome to The Bach9'}</h2><p class="muted">Your rounds, best scores and comments are saved under your name. Everyone who opens the app sees the same board.</p><div id="meChips">${chips()}</div>
 <form class="row gap addrow" id="meForm"><input type="text" id="meName" placeholder="First name" maxlength="24" autocomplete="given-name"><button class="btn pri" type="submit">Save</button></form>
 <button class="btn ghost" data-skip style="width:100%;margin-top:8px">Not now</button>`, el => {
     const setMe = (id, name) => { S.me = id; ls.set('dg.me', id); sheetClose = null; closeSheet(); toast(`Hi ${name}. You're all set.`); render(); };
@@ -851,7 +855,7 @@ function viewPlayers() {
   app().innerHTML = h + playersFoot() + '</div>';
   const fig = $('#rfig'); if (fig) { const paint = () => ratingChart(fig, ratings.map(y => ({ t: y.x.r.startedAt, v: y.rt.rating, prov: y.rt.prov }))); paint(); statRO = new ResizeObserver(paint); statRO.observe(fig); }
 }
-const playersFoot = () => `<div class="row gap wrap" style="margin-top:22px"><button class="btn sm" data-act="players">${IC.users}Manage players</button>${S.cloud && Store.mode === 'cloud' ? '<button class="btn sm" data-act="invite">Invite someone</button>' : ''}<button class="btn sm" data-act="whoami">${meId() ? 'Not you? Switch' : 'Add your name'}</button></div>`;
+const playersFoot = () => `<div class="row gap wrap" style="margin-top:22px"><button class="btn sm" data-act="players">${IC.users}Manage players</button>${S.cloud && Store.mode === 'cloud' ? '<button class="btn sm" data-act="invite">Invite someone</button>' : ''}<button class="btn sm" data-act="whoami">${meId() ? 'Not you? Switch' : 'Add your name'}</button>${isStandalone() ? '' : `<button class="btn sm" data-act="install">${IC.plus}Add to home screen</button>`}</div>`;
 function renamePlayer(pid) {
   const p = S.players.find(x => x.id === pid); if (!p) return;
   openSheet(`<h2>Change name</h2><form class="row gap addrow" id="rnF"><input type="text" id="rnI" value="${esc(p.name)}" maxlength="24"><button class="btn pri" type="submit">Save</button></form>`, el => {
@@ -887,9 +891,9 @@ function hydratePhotos() {
   });
 }
 new MutationObserver(() => hydratePhotos()).observe(document.body, { childList: true, subtree: true });
-function openLightbox(id) {
+function openLightbox(id, src, alt = 'The course logo') {
   const el = document.createElement('div'); el.className = 'lightbox'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Photo');
-  el.innerHTML = `${photoImg(id, 'Photo', 'big')}<button class="lb-x" aria-label="Close">${IC.x}</button>`;
+  el.innerHTML = `${src ? `<img class="ph big" src="${esc(src)}" alt="${esc(alt)}" data-state="ok">` : photoImg(id, 'Photo', 'big')}<button class="lb-x" aria-label="Close">${IC.x}</button>`;
   const close = () => { el.classList.remove('in'); setTimeout(() => el.remove(), 200); removeEventListener('keydown', key); };
   const key = e => { if (e.key === 'Escape') close(); };
   el.addEventListener('click', close); addEventListener('keydown', key);
@@ -1395,7 +1399,10 @@ const ACT = {
   preview: a => { S.previewIdx = +a.dataset.i; go('hole'); },
   pv: a => { S.previewIdx = Math.min(Math.max(S.previewIdx + (+a.dataset.d), 0), S.course.holes.length - 1); paintPreview(true); pvMap.draw(); },
   openround: a => { const r = S.rounds.find(x => x.id === a.dataset.id); if (!r) return; if (r.status === 'active') return ACT.resume(a); S.sumId = r.id; S.focusComment = a.dataset.focus === '1'; go('summary'); },
-  whoami: () => askName(true), lightbox: a => openLightbox(a.dataset.id),
+  install: () => openInstall(), 'install-hide': () => { ls.set('dg.installHide', true); render(); toast('You can still find this under Players.'); },
+  'install-now': async () => { if (!installEvt) return; closeSheet(); installEvt.prompt(); try { await installEvt.userChoice; } catch (e) { /* ignore */ } installEvt = null; },
+  'copy-link': async () => { try { await navigator.clipboard.writeText(S.cloud && Store.courseId ? inviteLink() : location.href); toast('Link copied. Paste it into Safari or Chrome.'); } catch (e) { toast('Press and hold the address to copy it.'); } },
+  whoami: () => askName(true), lightbox: a => openLightbox(a.dataset.id), logo: () => openLightbox(null, 'icons/logo.jpg'), wedding: () => openLightbox(null, 'img/wedding.jpg', WED_ALT),
   playsinfo: () => toast('Plays like uses the PDGA rule: add 3 ft for every foot the basket sits above you, take off 3 ft for every foot below.'),
   'pend-del': a => { const l = S.pend[a.dataset.k] || []; S.pend[a.dataset.k] = l.filter(p => p.id !== a.dataset.id); render(); },
   'e-teephoto-del': () => { const e = ED(); const hh = e.work.holes[e.sel.i]; if (!hh || !hh.teePhoto) return; snapshot(); delete hh.teePhoto; changed(); paintPanel(); }, setme: a => { S.me = a.dataset.id; ls.set('dg.me', a.dataset.id); toast('Saved. This phone is yours now.'); render(); },
@@ -1410,8 +1417,6 @@ const ACT = {
   share: a => { const r = S.rounds.find(x => x.id === a.dataset.id); if (!r || !navigator.share) return; const tt = totals(r).sort((x, y) => x.tot - y.tot); navigator.share({ title: r.course || 'Disc golf round', text: `${r.course || 'Disc golf'} · ${fmtDate(r.startedAt)}\n` + tt.map(t => `${pname(t.pid, r)}: ${t.tot} (${relTxt(t.rel)})`).join('\n') }).catch(() => {}); },
   delround: async a => { const ok = await ask('Delete this round?', 'Its scores will be gone for good, and ratings will update.', [{ label: 'Delete round', cls: 'danger', v: true }, { label: 'Keep it', v: false }]); if (ok) { Store.remove('rounds', a.dataset.id); S.rounds = S.rounds.filter(r => r.id !== a.dataset.id); go(S.lastTab || 'club'); toast('Round deleted.'); } },
   statp: a => { S.statsPid = a.dataset.id; render(); }, players: () => managePlayers(),
-  install: async () => { if (!deferredInstall) return; deferredInstall.prompt(); try { await deferredInstall.userChoice; } catch (e) { /* ignore */ } deferredInstall = null; render(); },
-  hideinstall: () => { ls.set('dg.hideInstall', true); render(); },
   backup: () => backup(),
   'e-tab': a => { const e = ED(); if (e.trace) return; e.tab = a.dataset.t; e.sel = null; e.vtx = null; e.selBend = null; $$('.segbar [data-t]').forEach(b => b.setAttribute('aria-selected', b.dataset.t === e.tab)); editMap.draw(); paintPanel(); },
   'e-desel': () => { const e = ED(); const wasHole = e.sel && e.sel.k === 'hole'; e.sel = null; e.vtx = null; e.selMando = null; e.selBend = null; editMap.draw(); paintPanel(); if (wasHole) fitCourse(); },
@@ -1476,7 +1481,7 @@ document.addEventListener('input', ev => {
   else if (k === 'fnote') { const f = c.features.find(x => x.id === e.sel.id); if (f) f.note = t.value.slice(0, 200); }
   else if (k === 'fw') { const f = c.features.find(x => x.id === e.sel.id); const v = parseFloat(t.value); if (f && v > 0) f.w = Math.max(0.1, unit() === 'm' ? v : v / FT); }
   else if (k === 'frad') { const f = c.features.find(x => x.id === e.sel.id); const v = parseFloat(t.value); if (f && v > 0) f.r = Math.max(0.5, (unit() === 'm' ? v : v / FT) / 2); }
-  else if (k === 'cname') c.name = t.value.slice(0, 40) || 'Backyard Course';
+  else if (k === 'cname') c.name = t.value.slice(0, 40) || 'The Bach9';
   changed(); if (editMap) editMap.queue();
 });
 document.addEventListener('focusout', ev => { if (ev.target.closest && ev.target.closest('[data-in]') && S.edit) S.edit._typing = false; if (S.dirtyRender) setTimeout(() => { if (S.dirtyRender && !typing()) { S.dirtyRender = false; render(); } }, 200); });
@@ -1496,7 +1501,6 @@ document.addEventListener('change', ev => {
   if (t.id === 'teePhotoIn' && t.files[0]) return setTeePhoto(t.files[0]);
   const f = t.closest && t.closest('form.composer'); if (f && t.type === 'file' && t.files.length) addPending(f, t.files);
 });
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferredInstall = e; if (S.view === 'home') render(); });
 
 /* ================= routing ================= */
 const TABS = ['home', 'club', 'players', 'edit']; const OLD_TABS = { rounds: 'club', stats: 'players' }; let routing = false;
@@ -1514,6 +1518,42 @@ addEventListener('popstate', () => { if (!S.cloud) return; const q = new URLSear
 addEventListener('pagehide', () => { if (S.active) saveActive(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.active) saveActive(true); });
 
+/* ---------- add to home screen ---------- */
+// Steps for the phone and browser this is open in, plus the others under "Using something else?".
+let installEvt = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; });
+addEventListener('appinstalled', () => { installEvt = null; ls.set('dg.installHide', true); toast('The Bach9 is on your home screen.'); if (S.view === 'home') render(); });
+const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+function platform() {
+  const ua = navigator.userAgent; const iOS = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  if (/FBAN|FBAV|FB_IAB|Instagram|Line\/|Snapchat|Twitter|LinkedInApp|GSA\/|MicroMessenger|; wv\)/.test(ua)) return 'inapp';
+  if (iOS) return /CriOS/.test(ua) ? 'ios-chrome' : /FxiOS|EdgiOS|OPiOS/.test(ua) ? 'ios-other' : 'ios-safari';
+  if (/Android/.test(ua)) return /SamsungBrowser/.test(ua) ? 'samsung' : /Firefox/.test(ua) ? 'android-firefox' : 'android-chrome';
+  if (/Macintosh/.test(ua) && /Safari/.test(ua) && !/Chrome|Chromium|Edg\//.test(ua)) return 'mac-safari';
+  return /Firefox/.test(ua) ? 'desktop-firefox' : 'desktop-chrome';
+}
+const INSTALL = {
+  'ios-safari': { t: 'iPhone or iPad (Safari)', s: ['Tap <b>⋯</b> next to the address bar, then <b>Share</b>. No ⋯? Tap the <b>Share</b> button (a square with an arrow).', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Leave <b>Open as Web App</b> on, then tap <b>Add</b>.'], n: 'From then on, open The Bach9 from the home screen. It asks your name once more there: just tap it.' },
+  'ios-chrome': { t: 'iPhone or iPad (Chrome)', s: ['Tap the <b>Share</b> button in the address bar (or <b>⋯</b>, then <b>Share</b>).', 'Tap <b>Add to Home Screen</b>. Not there? Scroll down the list or tap <b>Edit actions</b>.', 'Tap <b>Add</b>.'], n: 'If there\'s no Add to Home Screen, open the invite link in Safari instead.' },
+  'ios-other': { t: 'iPhone or iPad (Firefox, Edge and others)', s: ['Open the browser menu (<b>☰</b> or <b>⋯</b>) and tap <b>Share</b>.', 'Tap <b>Add to Home Screen</b>, then <b>Add</b>.'], n: 'If it\'s missing, open the invite link in Safari instead.' },
+  'android-chrome': { t: 'Android (Chrome)', s: ['Tap <b>⋮</b> at the top right.', 'Tap <b>Add to home screen</b> or <b>Install app</b>.', 'Tap <b>Install</b>.'] },
+  'samsung': { t: 'Samsung phone (Samsung Internet)', s: ['Tap <b>☰</b> at the bottom right.', 'Tap <b>Add page to</b>, then <b>Home screen</b>.', 'Tap <b>Add</b>.'] },
+  'android-firefox': { t: 'Android (Firefox)', s: ['Tap <b>⋮</b>.', 'Tap <b>Add app to Home screen</b> (or <b>Install</b>).', 'Tap <b>Add</b>.'] },
+  'inapp': { t: 'Opened inside Messenger, Instagram, Gmail or similar', s: ['Those built-in browsers can\'t add apps. Tap <b>⋯</b> (or the compass icon) and pick <b>Open in Safari</b> or <b>Open in Chrome</b>.', 'Then follow the steps for your phone below.'], copy: true },
+  'desktop-chrome': { t: 'Computer (Chrome or Edge)', s: ['Click the install icon at the right end of the address bar (a screen with a down arrow).', 'Click <b>Install</b>.'] },
+  'mac-safari': { t: 'Mac (Safari)', s: ['Click <b>File</b> in the menu bar, then <b>Add to Dock</b>.'] },
+  'desktop-firefox': { t: 'Computer (Firefox)', s: ['Firefox on a computer can\'t install apps. Bookmark this page, or open it in Chrome, Edge or Safari.'] }
+};
+const stepsHTML = k => { const P = INSTALL[k]; return `<ol class="isteps">${P.s.map(x => `<li>${x}</li>`).join('')}</ol>${P.n ? `<p class="fine">${P.n}</p>` : ''}${P.copy ? `<button class="btn sm" data-act="copy-link">Copy the link</button>` : ''}`; };
+function openInstall() {
+  const k = platform(); const others = Object.keys(INSTALL).filter(x => x !== k);
+  const direct = installEvt ? `<button class="cta" data-act="install-now">${IC.plus}Install The Bach9</button><p class="fine center">Or do it by hand:</p>` : '';
+  openSheet(`<div class="inst-head"><img src="icons/logo-192.jpg" alt=""><div><h2>Put The Bach9 on your home screen</h2><p class="muted small">It opens full screen like a normal app, works with no signal, and keeps you signed in to the course.</p></div></div>
+${isStandalone() ? '<div class="note-card">You\'re already using the home screen app.</div>' : ''}${direct}<h3 class="sheet-sub">${esc(INSTALL[k].t)}</h3>${stepsHTML(k)}
+<details class="iother"><summary>Using something else?</summary>${others.map(x => `<h3 class="sheet-sub">${esc(INSTALL[x].t)}</h3>${stepsHTML(x)}`).join('')}</details>`, null, null, 'tall');
+}
+const installCard = () => isStandalone() || ls.get('dg.installHide', false) ? '' : `<div class="inst-card"><img src="icons/logo-192.jpg" alt=""><div class="grow"><b>Add The Bach9 to your home screen</b><span>One tap to open, works with no signal.</span></div><button class="btn sm pri" data-act="install">Show me</button><button class="inst-x" data-act="install-hide" aria-label="Hide">${IC.x}</button></div>`;
+
 /* ================= private invite ================= */
 // With sync on, the course only opens from an invite link (…/?c=CODE). The code is kept on the phone and in the page address,
 // never in the public files, so the GitHub repo and a bare link lead nowhere. The address keeps ?c= so "Add to Home Screen" carries it over.
@@ -1527,8 +1567,8 @@ function courseCode() {
 // The installed app should open straight into this course, so the manifest's start address carries the code.
 function personalManifest(code) {
   const base = location.origin + location.pathname.replace(/[^/]*$/, ''); const abs = u => new URL(u, base).href;
-  const m = { name: 'Backyard Disc Golf', short_name: 'Disc Golf', description: 'Scorecard, live GPS hole maps and stats for a backyard disc golf course.', id: abs('./'), start_url: `${abs('./')}?c=${code}#home`, scope: abs('./'), display: 'standalone', orientation: 'portrait', background_color: '#060908', theme_color: '#060908',
-    icons: [{ src: abs('icons/icon-192.png'), sizes: '192x192', type: 'image/png' }, { src: abs('icons/icon-512.png'), sizes: '512x512', type: 'image/png' }, { src: abs('icons/icon-maskable-512.png'), sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
+  const m = { name: 'The Bach9', short_name: 'The Bach9', description: 'Scorecard, live GPS hole maps and stats for a backyard disc golf course.', id: abs('./'), start_url: `${abs('./')}?c=${code}#home`, scope: abs('./'), display: 'standalone', orientation: 'portrait', background_color: '#060908', theme_color: '#060908',
+    icons: [{ src: abs('icons/icon-192.png'), sizes: '192x192', type: 'image/png' }, { src: abs('icons/icon-512.png'), sizes: '512x512', type: 'image/png' }, { src: abs('icons/icon-1024.png'), sizes: '1024x1024', type: 'image/png' }, { src: abs('icons/icon-maskable-192.png'), sizes: '192x192', type: 'image/png', purpose: 'maskable' }, { src: abs('icons/icon-maskable-512.png'), sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
   const l = document.querySelector('link[rel=manifest]'); if (l) l.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
 }
 function keepCodeInUrl(code) {
@@ -1538,14 +1578,14 @@ function newCode() { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; return [...cr
 function openWithCode(code) { ls.set('dg.course', code); location.href = `${location.pathname}?c=${code}#home`; }
 function showLock() {
   $('#tabs').hidden = true;
-  app().innerHTML = `<div class="page lock"><div class="lock-card"><div class="lock-ic">${IC.lock}</div><h1>Private course</h1><p class="muted">This app opens from an invite link. Ask whoever runs the course to send you theirs, then tap it.</p>
+  app().innerHTML = `<div class="page lock"><div class="lock-card"><button class="lock-logo" data-act="logo" aria-label="Show the course logo"><img src="icons/logo-192.jpg" alt=""><span class="lock-badge">${IC.lock}</span></button><h1>Private course</h1><p class="muted">This app opens from an invite link. Ask whoever runs the course to send you theirs, then tap it.</p>
 <form class="row gap addrow" id="lockF"><input type="text" id="lockIn" placeholder="Or paste the invite link here" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn pri" type="submit">Open</button></form>
 <p class="fine" id="lockErr" hidden>That doesn't look like an invite link.</p></div>
 <button class="link lock-new" data-act="lock-new">Setting up a brand-new course? Start one here</button></div>`;
   $('#lockF').addEventListener('submit', e => { e.preventDefault(); const c = parseCode($('#lockIn').value); if (c) openWithCode(c); else $('#lockErr').hidden = false; });
 }
 async function shareInvite() {
-  const url = inviteLink(); const name = S.course ? S.course.name : 'our disc golf course';
+  const url = inviteLink(); const name = 'The Bach9';
   if (navigator.share) { try { await navigator.share({ title: name, text: `Join ${name} on the disc golf app. Open this link, then add it to your home screen:`, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   try { await navigator.clipboard.writeText(url); toast('Invite link copied. Paste it in a text or email.'); } catch (e) { openSheet(`<h2>Invite link</h2><p class="muted small">Copy this and send it to people you want on the course.</p><input type="text" readonly value="${esc(url)}" onfocus="this.select()">`); }
 }

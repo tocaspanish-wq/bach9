@@ -1,7 +1,7 @@
 // Offline support: app files are cached so the app opens with no signal in the yard.
-const VERSION = 'dg-v10';
+const VERSION = 'dg-v14';
 const SHELL = ['./', 'index.html', 'app.css', 'config.js', 'manifest.webmanifest', 'js/app.js', 'js/map.js', 'js/illus.js', 'js/geo.js', 'js/store.js',
-  'data/terrain.json', 'data/land-summer.jpg', 'data/land-winter.jpg', 'data/course-default.json', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
+  'data/terrain.json', 'data/land-summer.jpg', 'data/land-winter.jpg', 'data/course-default.json', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/logo.jpg', 'icons/logo-192.jpg', 'icons/favicon-32.png', 'img/wedding-360.jpg', 'img/wedding.jpg'];
 const IMG_HOSTS = ['vginmaps.vdem.virginia.gov', 'server.arcgisonline.com'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => caches.open(VERSION)).then(c => c.add('js/firebase.bundle.js').catch(() => {})).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== VERSION && k !== 'dg-img').map(k => caches.delete(k)))).then(() => self.clients.claim())); });

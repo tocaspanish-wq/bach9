@@ -627,3 +627,41 @@ img.ph[data-state=ok]{animation:none;background:none}img.ph[data-state=missing]{
 .lock-new{align-self:center;font-size:14.5px}
 .invite-url{padding:11px 13px;border-radius:12px;background:var(--card2);border:1px solid var(--line);font:600 13.5px ui-monospace,Menlo,monospace;color:var(--ink2);overflow-wrap:anywhere;user-select:all}
 .invite-pill{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);font:700 14.5px var(--font);box-shadow:0 4px 12px rgba(17,138,76,.25)}.invite-pill svg{width:17px;height:17px}
+
+/* course logo */
+.hc-title{display:flex;align-items:center;gap:12px;min-width:0}.hc-title h1{min-width:0}
+.logo-btn{flex:none;width:50px;height:50px;padding:0;border:0;border-radius:15px;overflow:hidden;background:#000;box-shadow:0 4px 14px rgba(0,0,0,.28),0 0 0 2px rgba(255,255,255,.7);transition:transform .14s}
+.logo-btn:active{transform:scale(.94)}.logo-btn img,.lock-logo img,.sheet-logo img{display:block;width:100%;height:100%;object-fit:cover}
+.lock-logo{position:relative;display:block;width:112px;height:112px;margin:0 auto;padding:0;border:0;border-radius:28px;overflow:visible;background:none}
+.lock-logo img{border-radius:28px;box-shadow:0 12px 30px rgba(0,0,0,.28)}
+.lock-badge{position:absolute;right:-10px;top:-10px;width:38px;height:38px;border-radius:13px;display:grid;place-items:center;background:linear-gradient(145deg,#2fc672,#118a4c);color:#fff;border:3px solid var(--card);box-shadow:0 4px 12px rgba(17,138,76,.35)}.lock-badge svg{width:18px;height:18px}
+.sheet-logo{display:block;width:84px;height:84px;margin:4px auto 10px;padding:0;border:0;border-radius:22px;overflow:hidden;box-shadow:0 8px 22px rgba(0,0,0,.25)}
+
+/* add to home screen */
+.inst-card{display:flex;align-items:center;gap:12px;margin:16px 0 0;padding:12px 10px 12px 12px;border-radius:20px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow)}
+.inst-card img{width:46px;height:46px;border-radius:13px;flex:none;object-fit:cover}
+.inst-card .grow{display:flex;flex-direction:column;min-width:0}.inst-card b{font-size:15px}.inst-card span{font-size:13px;color:var(--muted)}
+.inst-x{width:30px;height:30px;border:0;border-radius:10px;background:none;color:var(--muted);display:grid;place-items:center;flex:none}.inst-x svg{width:15px;height:15px}
+.inst-head{display:flex;gap:14px;align-items:flex-start;margin-bottom:6px}.inst-head img{width:64px;height:64px;border-radius:18px;flex:none;object-fit:cover;box-shadow:0 6px 16px rgba(0,0,0,.22)}.inst-head h2{margin:2px 0 4px}
+.isteps{margin:6px 0 8px;padding:0;list-style:none;counter-reset:st}
+.isteps li{position:relative;counter-increment:st;padding:10px 0 10px 42px;border-bottom:1px solid var(--line);font-size:15.5px;line-height:1.4}
+.isteps li:last-child{border-bottom:0}
+.isteps li::before{content:counter(st);position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font:800 14px var(--font-num)}
+.iother{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}.iother summary{cursor:pointer;font:700 15px var(--font);color:var(--accent);padding:6px 0}
+.center{text-align:center}
+
+/* wedding polaroid */
+.wed-foot{display:flex;justify-content:center;padding:30px 0 6px}
+.pola{position:relative;display:block;width:200px;padding:10px 10px 0;border:0;border-radius:3px;background:#fbfaf6;color:#2b2b2b;box-shadow:0 10px 26px rgba(0,0,0,.22),0 1px 3px rgba(0,0,0,.18);transform:rotate(-3deg);transition:transform .18s;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pola:active{transform:rotate(-1deg) scale(.97)}
+.pola img{display:block;width:100%;aspect-ratio:1;object-fit:cover;border-radius:1px}
+.pola-cap{display:block;padding:9px 2px 12px;text-align:center;font:400 19px/1.1 "Marker Felt","Bradley Hand","Segoe Print","Comic Sans MS",cursive;color:#333}
+.pola-tape{position:absolute;top:-10px;left:50%;width:74px;height:22px;margin-left:-37px;background:rgba(255,236,160,.78);transform:rotate(4deg);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+.wed-card{display:flex;align-items:center;gap:20px;margin-top:14px;overflow:visible}
+.pola.sm{flex:none;width:112px;padding:6px 6px 0;transform:rotate(-4deg);animation:polaIn .7s cubic-bezier(.2,1.5,.4,1) .45s both}
+.pola.sm .pola-cap{padding:6px 0 8px;font-size:11.5px}
+.pola.sm .pola-tape{top:-7px;width:44px;height:14px;margin-left:-22px}
+.wed-txt b{display:block;font-size:17px;line-height:1.25}
+.wed-txt span{display:block;margin-top:4px;font-size:14px;color:var(--muted)}
+@keyframes polaIn{from{opacity:0;transform:rotate(-16deg) scale(.6)}to{opacity:1;transform:rotate(-4deg)}}
+@media (prefers-reduced-motion:reduce){.pola.sm{animation:none}}
