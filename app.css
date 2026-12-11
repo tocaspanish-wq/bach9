@@ -665,3 +665,9 @@ img.ph[data-state=ok]{animation:none;background:none}img.ph[data-state=missing]{
 .wed-txt span{display:block;margin-top:4px;font-size:14px;color:var(--muted)}
 @keyframes polaIn{from{opacity:0;transform:rotate(-16deg) scale(.6)}to{opacity:1;transform:rotate(-4deg)}}
 @media (prefers-reduced-motion:reduce){.pola.sm{animation:none}}
+
+/* editing a finished round */
+.card.scroll.editing{box-shadow:0 0 0 2px var(--accent),var(--shadow, 0 1px 2px rgba(0,0,0,.06))}
+.cell-b{display:inline-grid;place-items:center;min-width:34px;min-height:34px;padding:0;border:0;border-radius:10px;background:var(--accent-soft);color:inherit;font:inherit;cursor:pointer}
+.cell-b:active{transform:scale(.92)}
+.edit-tip{margin:-4px 4px 10px}

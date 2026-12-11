@@ -58,6 +58,14 @@ Each hole and the GPS distance to the basket show a "plays like" distance, using
 - **Posts and rounds:** the camera button in any comment box (the Clubhouse board, or the comments on a finished round) adds up to 4 photos per post.
 - **The wedding photo:** sits at the bottom of the Course page, and pops up on the Round complete screen for an ace, a new personal best, or the first round finished on a phone. To swap it, replace `img/wedding.jpg` and `img/wedding-360.jpg` (both square).
 
+## Fixing a round
+Open any finished round (from Home or the Clubhouse) and tap **Edit scores** next to the Scorecard heading. Tap a score to change it, then **Done editing**. Changes save for everyone, ratings and bests update, and the round shows "edited".
+
+## Starting clean
+Edit > Settings > **Start clean**:
+- **Clear test data** deletes every round, score, Clubhouse post and comment (and their photos), with an option to remove all player names too. The map, holes, layouts, tee photos and invite link stay. Download a backup first if you might want any of it.
+- **Reset this phone** forgets who's using that phone and brings back the tips and the home screen prompt. Nothing shared changes.
+
 ## Getting around the map
 The Course tab map can be dragged, pinched and twisted with two fingers. The square button recentres it. Double-tap does the same.
 
