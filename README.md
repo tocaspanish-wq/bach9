@@ -15,20 +15,22 @@ A phone app (installable web app) for a private backyard disc golf course: live 
 3. After a minute the app is live at `https://<your-username>.github.io/<repo-name>/`.
 
 ## Turning on sync across phones (Firebase, free)
-1. Go to https://console.firebase.google.com and **Add project** (Google Analytics can be off).
-2. **Build → Firestore Database → Create database**, production mode, a US location.
+1. Go to https://console.firebase.google.com, sign in with a Google account, and **Create a project**. Google Analytics can be off.
+2. Left menu, **Build → Firestore Database → Create database**. If asked for an edition, pick **Standard**. Location: a United States one (for example nam5). Start in **production mode**.
 3. In Firestore, open the **Rules** tab, replace everything with the contents of `firestore.rules`, and **Publish**.
-4. **Build → Authentication → Get started → Sign-in method → Anonymous → Enable → Save**.
-5. **Authentication → Settings → Authorized domains → Add domain**: `<your-username>.github.io`.
-6. **Project settings (gear) → General → Your apps → Web (</>)**, register the app, and copy the `firebaseConfig` values.
-7. Paste them into `config.js` in place of `firebase: null`, and commit.
-8. Open the app, and on the Course tab tap **Set up the course**. Every phone then shares the same course, players, rounds and comments. Rounds played with no signal sync later.
+4. **Build → Authentication → Get started**. On **Sign-in method**, pick **Anonymous**, switch it on, **Save**.
+5. Still in Authentication, **Settings → Authorized domains → Add domain**: `<your-username>.github.io` (no https, no folder).
+6. **Gear icon → Project settings → General → Your apps →** the web icon `</>`. Give it a nickname, leave Hosting unticked, **Register app**, and copy the `firebaseConfig` block.
+7. In GitHub, open `config.js`, click the pencil, replace `null` after `firebase:` with what you copied (from `{` to `}`), and **Commit changes**.
+8. Wait a minute, open the app link, and tap **Setting up a brand-new course? Start one here**, then **Set up the course**.
+9. **Edit → Settings → Share the invite** and send the link to your group.
 
-Already set up Firebase with an older version? Paste the new `firestore.rules` in again and Publish. It adds the `comments` and `photos` collections used by the Clubhouse and tee photos; without them, posts and photos stay on the phone that added them.
-
-Photos are shrunk on the phone (about 200 to 600 KB each) and stored in Firestore itself, so they work on Firebase's free Spark plan. Firebase's separate photo storage (Cloud Storage) now needs the paid Blaze plan, which is why it isn't used. The free plan holds 1 GB, roughly 2,000 to 4,000 photos.
-
-Anyone who has the app's link can use it and edit the course. The course ID in `config.js` is what links phones to the same course.
+## Who can see it
+- With Firebase on, the course only opens from the invite link (`…/?c=CODE`). The bare app link shows a "Private course" screen. The code is never in the public files, so the GitHub repo leads nowhere.
+- Anyone with the invite link can see scores, comments and photos, post, and edit the course. Anyone in the app can share the invite again from Edit → Settings, the Clubhouse or Players.
+- Live GPS stays on each phone. Nothing tracks where people are.
+- The app asks search engines not to list it.
+- Someone who finds the bare link could start their own empty course on the lock screen, but can't see yours.
 
 ## Installing on a phone
 - **iPhone (Safari):** open the link, tap Share, then **Add to Home Screen**.

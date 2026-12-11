@@ -36,7 +36,7 @@ const IC = {
   tape: ic('<rect x="3" y="7" width="13" height="13" rx="6.5"/><circle cx="9.5" cy="13.5" r="2"/><path d="M16 17h5v-3"/>'), bend: ic('<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5C9 13 8 9 12 9s5-1.5 5.5-2.5"/>'),
   trash: ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'), walk: ic('<circle cx="13" cy="4" r="2"/><path d="M9 21l2-6 3 3v3M11 15l1-6-3 2-2 3M12 9l3 3 3 1"/>'),
   map: ic('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>'), users: ic('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14a6 6 0 013.5 6"/>'),
-  chat: ic('<path d="M4 5h16v11H9l-5 4z"/>'), trophy: ic('<path d="M8 4h8v6a4 4 0 01-8 0z"/><path d="M8 6H4a4 4 0 004 4M16 6h4a4 4 0 01-4 4M12 14v4M8 21h8"/>'), send: ic('<path d="M4 12l16-8-6 17-3-7z"/>'), crown: ic('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor"/>'), camera: ic('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')
+  chat: ic('<path d="M4 5h16v11H9l-5 4z"/>'), trophy: ic('<path d="M8 4h8v6a4 4 0 01-8 0z"/><path d="M8 6H4a4 4 0 004 4M16 6h4a4 4 0 01-4 4M12 14v4M8 21h8"/>'), send: ic('<path d="M4 12l16-8-6 17-3-7z"/>'), lock: ic('<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/>'), crown: ic('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor"/>'), camera: ic('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')
 };
 
 /* ================= state ================= */
@@ -458,7 +458,9 @@ const locFab = () => `<button class="fab loc${Loc.on ? ' on' : ''}" data-act="lo
 function viewHome() {
   const c = S.course;
   if (!c) {
-    app().innerHTML = S.courseMissing ? `<div class="page"><header class="ph"><h1>Backyard Disc Golf</h1>${syncHTML()}</header><div class="card pad"><h3>Set up the shared course</h3><p class="muted">Nothing is saved in the shared course yet. Start it from ${Store.localSnapshot() ? 'the course and rounds on this phone' : 'the traced yard map'}, then everyone who opens the app sees the same course.</p><button class="cta" data-act="seed">Set up the course</button></div></div>`
+    app().innerHTML = S.courseMissing ? (ls.get('dg.owner', null) === Store.courseId || !S.cloud
+      ? `<div class="page"><header class="ph"><h1>Backyard Disc Golf</h1>${syncHTML()}</header><div class="card pad"><h3>Set up the shared course</h3><p class="muted">Nothing is saved in the shared course yet. Once it's set up, everyone you invite sees the same course, scores and posts.</p>${Store.localSnapshot() ? `<button class="cta" data-act="seed">Start from this phone's course and rounds</button><button class="btn wide" data-act="seed-fresh" style="margin-top:10px">Start fresh from the yard map</button><p class="fine">This phone already has a course and rounds saved from testing. Start fresh to leave them behind.</p>` : '<button class="cta" data-act="seed-fresh">Set up the course</button>'}</div></div>`
+      : `<div class="page"><header class="ph"><h1>Backyard Disc Golf</h1>${syncHTML()}</header><div class="card pad"><h3>No course on this invite yet</h3><p class="muted">The link opened, but there's no course behind it. Check you have the latest link from whoever runs the course.</p><button class="cta" data-act="lock-other">Use a different invite</button><button class="link" data-act="seed-fresh" style="margin-top:8px">I'm setting up this course myself</button></div></div>`)
       : `<div class="page"><header class="ph"><h1>Backyard Disc Golf</h1>${syncHTML()}</header><div class="skel"></div><div class="skel s2"></div></div>`;
     return;
   }
@@ -790,7 +792,7 @@ ${rest.map((x, i) => `<button class="lb-row" data-act="openround" data-id="${esc
 }
 function viewClub() {
   if (!S.course) { app().innerHTML = `<div class="page"><header class="ph"><h1>Clubhouse</h1>${syncHTML()}</header><div class="skel"></div></div>`; return; }
-  let h = `<div class="page"><header class="ph"><h1>Clubhouse</h1>${syncHTML()}</header>`;
+  let h = `<div class="page"><header class="ph"><h1>Clubhouse</h1>${S.cloud && Store.mode === 'cloud' ? `<button class="invite-pill" data-act="invite">${IC.users}Invite</button>` : syncHTML()}</header>`;
   h += layoutChips('top') + leaderboardHTML();
   h += `<div class="post-box">${composer(null, 'Post to the group')}</div>`;
   const posts = S.comments.filter(c => !c.round).map(c => ({ t: c.at, c }));
@@ -849,7 +851,7 @@ function viewPlayers() {
   app().innerHTML = h + playersFoot() + '</div>';
   const fig = $('#rfig'); if (fig) { const paint = () => ratingChart(fig, ratings.map(y => ({ t: y.x.r.startedAt, v: y.rt.rating, prov: y.rt.prov }))); paint(); statRO = new ResizeObserver(paint); statRO.observe(fig); }
 }
-const playersFoot = () => `<div class="row gap wrap" style="margin-top:22px"><button class="btn sm" data-act="players">${IC.users}Manage players</button><button class="btn sm" data-act="whoami">${meId() ? 'Not you? Switch' : 'Add your name'}</button></div>`;
+const playersFoot = () => `<div class="row gap wrap" style="margin-top:22px"><button class="btn sm" data-act="players">${IC.users}Manage players</button>${S.cloud && Store.mode === 'cloud' ? '<button class="btn sm" data-act="invite">Invite someone</button>' : ''}<button class="btn sm" data-act="whoami">${meId() ? 'Not you? Switch' : 'Add your name'}</button></div>`;
 function renamePlayer(pid) {
   const p = S.players.find(x => x.id === pid); if (!p) return;
   openSheet(`<h2>Change name</h2><form class="row gap addrow" id="rnF"><input type="text" id="rnI" value="${esc(p.name)}" maxlength="24"><button class="btn pri" type="submit">Save</button></form>`, el => {
@@ -1167,7 +1169,7 @@ function paintPanel() {
 }
 function settingsHTML(c) {
   const cloud = Store.mode === 'cloud'; const pars = [...new Set(c.holes.map(h => h.par))]; const pv = pars.length === 1 ? pars[0] : null;
-  return `<div class="card pad"><label class="f" for="cName" style="margin-top:0">Course name</label><input type="text" id="cName" data-in="cname" maxlength="40" value="${esc(c.name)}">
+  return `${inviteCard() ? inviteCard().replace('<h2 class="sh">Invite people</h2>', '<h2 class="sh" style="margin-top:4px">Invite people</h2>') : ''}${inviteCard() ? '<h2 class="sh">Course</h2>' : ''}<div class="card pad"><label class="f" for="cName" style="margin-top:0">Course name</label><input type="text" id="cName" data-in="cname" maxlength="40" value="${esc(c.name)}">
 <label class="f">Par for every hole</label><div class="row gap"><div class="stepper"><button class="sb" data-act="e-parall" data-d="-1" aria-label="Lower par on every hole">−</button><output>${pv ?? 'Mixed'}</output><button class="sb" data-act="e-parall" data-d="1" aria-label="Raise par on every hole">+</button></div><span class="grow"></span><span class="muted small">Course par ${courseTotals(c).par}</span></div><p class="fine">Sets every hole at once. You can still give one hole a different par on its own page.</p>
 <label class="f">Distances in</label><div class="seg"><button data-act="e-units" data-v="ft" aria-pressed="${c.units !== 'm'}">Feet</button><button data-act="e-units" data-v="m" aria-pressed="${c.units === 'm'}">Meters</button></div>
 <label class="f">Placeholder note on the home screen</label><div class="seg"><button data-act="e-draft" data-v="1" aria-pressed="${!!c.draft}">Show</button><button data-act="e-draft" data-v="0" aria-pressed="${!c.draft}">Hide</button></div>
@@ -1381,7 +1383,11 @@ const ACT = {
   start: () => openStart(),
   resume: a => { const r = S.rounds.find(x => x.id === a.dataset.id) || S.active; if (r) { S.active = clone(r); if (r.layout && S.course && S.course.layouts.some(l => l.id === r.layout)) relink(S.course, r.layout); S.holeIdx = resumeIdx(r); go('round'); } },
   undraft: () => { if (!S.course) return; const c = clone(S.course); c.draft = false; c.updatedAt = Date.now(); Store.write('course', 'main', c); S.course.draft = false; render(); },
-  seed: () => { const loc = Store.localSnapshot(); const c = (loc && loc.course) || S.defaultCourse; if (!c) return; Store.write('course', 'main', Object.assign(clone(c), { updatedAt: Date.now() })); if (loc) { Object.values(loc.players || {}).forEach(p => Store.write('players', p.id, p)); Object.values(loc.rounds || {}).forEach(r => Store.write('rounds', r.id, r)); Object.values(loc.comments || {}).forEach(c => Store.write('comments', c.id, c)); } toast('Shared course set up.'); },
+  'seed-fresh': () => { if (!S.defaultCourse) return; ls.set('dg.owner', Store.courseId); Store.write('course', 'main', Object.assign(clone(S.defaultCourse), { updatedAt: Date.now() })); toast('Shared course set up. Share the invite from Edit > Settings.'); },
+  'lock-new': () => { const c = newCode(); ls.set('dg.owner', c); openWithCode(c); },
+  'lock-other': () => { ls.set('dg.course', null); location.href = location.pathname + '#home'; },
+  invite: () => shareInvite(), 'invite-copy': async () => { try { await navigator.clipboard.writeText(inviteLink()); toast('Invite link copied.'); } catch (e) { shareInvite(); } },
+  seed: () => { const loc = Store.localSnapshot(); const c = (loc && loc.course) || S.defaultCourse; if (!c) return; Store.write('course', 'main', Object.assign(clone(c), { updatedAt: Date.now() })); if (loc) { Object.values(loc.players || {}).forEach(p => Store.write('players', p.id, p)); Object.values(loc.rounds || {}).forEach(r => Store.write('rounds', r.id, r)); Object.values(loc.comments || {}).forEach(c => Store.write('comments', c.id, c)); } toast('Shared course set up. Share the invite from Edit > Settings.'); },
   fullmap: () => go('map'), back: () => go(S.lastTab || 'home'),
   'map-reset': () => { const m = maps.filter(x => x !== sheetMap).pop(); if (m) m.reset(); },
   locate: () => { if (Loc.on && Loc.pos) { const m = maps.filter(x => x !== sheetMap).pop(); if (m && m.lastFit) { m.fit(m.lastFit.rot, [...m.lastFit.pts, Loc.pos], m.lastFit.pad, true); return; } } Loc.toggle(); },
@@ -1504,8 +1510,46 @@ async function route() {
   } finally { routing = false; }
 }
 addEventListener('hashchange', route);
+addEventListener('popstate', () => { if (!S.cloud) return; const q = new URLSearchParams(location.search).get('c'); if (q && CODE_RE.test(q) && q !== Store.courseId) location.reload(); });
 addEventListener('pagehide', () => { if (S.active) saveActive(true); });
 document.addEventListener('visibilitychange', () => { if (document.hidden && S.active) saveActive(true); });
+
+/* ================= private invite ================= */
+// With sync on, the course only opens from an invite link (…/?c=CODE). The code is kept on the phone and in the page address,
+// never in the public files, so the GitHub repo and a bare link lead nowhere. The address keeps ?c= so "Add to Home Screen" carries it over.
+const CODE_RE = /^[A-Za-z0-9_-]{12,64}$/;
+function parseCode(v) { v = String(v || '').trim(); try { const u = new URL(v); const c = u.searchParams.get('c'); if (c && CODE_RE.test(c)) return c; } catch (e) { /* not a link */ } const m = v.match(/[?&#]c=([A-Za-z0-9_-]{12,64})/); if (m) return m[1]; return CODE_RE.test(v) ? v : null; }
+function courseCode() {
+  const q = new URLSearchParams(location.search).get('c');
+  if (q && CODE_RE.test(q)) { ls.set('dg.course', q); return q; }
+  const saved = ls.get('dg.course', null); return saved && CODE_RE.test(saved) ? saved : null;
+}
+// The installed app should open straight into this course, so the manifest's start address carries the code.
+function personalManifest(code) {
+  const base = location.origin + location.pathname.replace(/[^/]*$/, ''); const abs = u => new URL(u, base).href;
+  const m = { name: 'Backyard Disc Golf', short_name: 'Disc Golf', description: 'Scorecard, live GPS hole maps and stats for a backyard disc golf course.', id: abs('./'), start_url: `${abs('./')}?c=${code}#home`, scope: abs('./'), display: 'standalone', orientation: 'portrait', background_color: '#060908', theme_color: '#060908',
+    icons: [{ src: abs('icons/icon-192.png'), sizes: '192x192', type: 'image/png' }, { src: abs('icons/icon-512.png'), sizes: '512x512', type: 'image/png' }, { src: abs('icons/icon-maskable-512.png'), sizes: '512x512', type: 'image/png', purpose: 'maskable' }] };
+  const l = document.querySelector('link[rel=manifest]'); if (l) l.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: 'application/manifest+json' }));
+}
+function keepCodeInUrl(code) {
+  personalManifest(code); const u = new URL(location.href); if (u.searchParams.get('c') !== code) { u.searchParams.set('c', code); history.replaceState(null, '', u.pathname + u.search + u.hash); } }
+const inviteLink = () => `${location.origin}${location.pathname}?c=${Store.courseId}`;
+function newCode() { const a = 'abcdefghijkmnpqrstuvwxyz23456789'; return [...crypto.getRandomValues(new Uint8Array(16))].map(b => a[b % a.length]).join(''); }
+function openWithCode(code) { ls.set('dg.course', code); location.href = `${location.pathname}?c=${code}#home`; }
+function showLock() {
+  $('#tabs').hidden = true;
+  app().innerHTML = `<div class="page lock"><div class="lock-card"><div class="lock-ic">${IC.lock}</div><h1>Private course</h1><p class="muted">This app opens from an invite link. Ask whoever runs the course to send you theirs, then tap it.</p>
+<form class="row gap addrow" id="lockF"><input type="text" id="lockIn" placeholder="Or paste the invite link here" autocomplete="off" autocapitalize="off" spellcheck="false"><button class="btn pri" type="submit">Open</button></form>
+<p class="fine" id="lockErr" hidden>That doesn't look like an invite link.</p></div>
+<button class="link lock-new" data-act="lock-new">Setting up a brand-new course? Start one here</button></div>`;
+  $('#lockF').addEventListener('submit', e => { e.preventDefault(); const c = parseCode($('#lockIn').value); if (c) openWithCode(c); else $('#lockErr').hidden = false; });
+}
+async function shareInvite() {
+  const url = inviteLink(); const name = S.course ? S.course.name : 'our disc golf course';
+  if (navigator.share) { try { await navigator.share({ title: name, text: `Join ${name} on the disc golf app. Open this link, then add it to your home screen:`, url }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(url); toast('Invite link copied. Paste it in a text or email.'); } catch (e) { openSheet(`<h2>Invite link</h2><p class="muted small">Copy this and send it to people you want on the course.</p><input type="text" readonly value="${esc(url)}" onfocus="this.select()">`); }
+}
+const inviteCard = () => S.cloud && Store.mode === 'cloud' ? `<h2 class="sh">Invite people</h2><div class="card pad"><p class="muted small" style="margin-top:0">Only people with this link can open the course, see scores or post. Anyone you send it to can pass it on, so share it like a house key.</p><div class="invite-url">${esc(inviteLink())}</div><div class="row gap" style="margin-top:12px"><button class="btn pri" data-act="invite">${IC.send}Share the invite</button><button class="btn" data-act="invite-copy">Copy</button></div></div>` : '';
 
 /* ================= boot ================= */
 (async function boot() {
@@ -1522,7 +1566,12 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && S.a
     status: () => paintSync()
   });
   proj = S.defaultCourse ? makeProj(S.defaultCourse.origin) : null; ctx.proj = proj;
-  await Store.init(window.DG_CONFIG || {}, S.defaultCourse);
+  const cfg = Object.assign({}, window.DG_CONFIG || {}); S.cloud = !!(cfg.firebase && cfg.firebase.apiKey);
+  if (S.cloud) {
+    const code = courseCode(); if (!code) { showLock(); return; }
+    cfg.courseId = code; keepCodeInUrl(code);
+  }
+  await Store.init(cfg, S.defaultCourse);
   if (ls.get('dg.loc', false) && 'geolocation' in navigator && navigator.permissions) { try { const st = await navigator.permissions.query({ name: 'geolocation' }); if (st.state === 'granted') Loc.start(); } catch (e) { /* ignore */ } }
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
 })();

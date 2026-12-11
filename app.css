@@ -617,3 +617,13 @@ img.ph[data-state=ok]{animation:none;background:none}img.ph[data-state=missing]{
 .rc-foot svg{width:18px;height:18px;flex:none}.rc-last{color:var(--muted);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}.rc-last b{color:var(--ink2)}
 .rc-foot{overflow:hidden}
 .rc-cnt{white-space:nowrap;flex:none}.rc-cnt+.rc-last::before{content:'· ';color:var(--muted)}.rc-last{flex:1}
+
+/* private invite */
+.lock{min-height:100dvh;display:flex;flex-direction:column;justify-content:center;gap:18px;padding-top:calc(24px + var(--safe-t));padding-bottom:calc(24px + var(--safe-b))}
+.lock-card{background:var(--card);border:1px solid var(--line);border-radius:28px;padding:28px 22px 22px;box-shadow:var(--shadow-lg);text-align:center}
+.lock-card h1{font:800 28px var(--font);letter-spacing:-.5px;margin:14px 0 6px}.lock-card .muted{margin:0 0 18px}
+.lock-ic{width:64px;height:64px;margin:0 auto;border-radius:20px;display:grid;place-items:center;background:linear-gradient(145deg,#2fc672,#118a4c);color:#fff;box-shadow:0 8px 20px rgba(17,138,76,.35)}.lock-ic svg{width:30px;height:30px}
+.lock-card form{text-align:left}.lock-card #lockErr{color:var(--danger,#d64545);text-align:left}
+.lock-new{align-self:center;font-size:14.5px}
+.invite-url{padding:11px 13px;border-radius:12px;background:var(--card2);border:1px solid var(--line);font:600 13.5px ui-monospace,Menlo,monospace;color:var(--ink2);overflow-wrap:anywhere;user-select:all}
+.invite-pill{display:inline-flex;align-items:center;gap:6px;height:38px;padding:0 14px;border-radius:999px;border:0;background:var(--accent);color:var(--accent-ink);font:700 14.5px var(--font);box-shadow:0 4px 12px rgba(17,138,76,.25)}.invite-pill svg{width:17px;height:17px}

@@ -1,5 +1,5 @@
 // Offline support: app files are cached so the app opens with no signal in the yard.
-const VERSION = 'dg-v9';
+const VERSION = 'dg-v10';
 const SHELL = ['./', 'index.html', 'app.css', 'config.js', 'manifest.webmanifest', 'js/app.js', 'js/map.js', 'js/illus.js', 'js/geo.js', 'js/store.js',
   'data/terrain.json', 'data/land-summer.jpg', 'data/land-winter.jpg', 'data/course-default.json', 'icons/icon-192.png', 'icons/apple-touch-icon.png'];
 const IMG_HOSTS = ['vginmaps.vdem.virginia.gov', 'server.arcgisonline.com'];
