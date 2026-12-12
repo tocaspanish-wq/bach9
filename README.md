@@ -66,8 +66,22 @@ Edit > Settings > **Start clean**:
 - **Clear test data** deletes every round, score, Clubhouse post and comment (and their photos), with an option to remove all player names too. The map, holes, layouts, tee photos and invite link stay. Download a backup first if you might want any of it.
 - **Reset this phone** forgets who's using that phone and brings back the tips and the home screen prompt. Nothing shared changes.
 
+## Playing a round
+- **Start a round** on the Course page, tap who's playing (in throwing order), then **Tee off**.
+- Each player's score starts at –. The first **+** sets par and the first **−** sets one under, then they count up and down. Tap the score to pick any number.
+- A crown marks whoever is leading. An ace gets confetti.
+- The screen stays on during a round, so the phone doesn't lock between holes.
+- **Course** (top left) leaves the round saved. **Menu** (top right) has the scorecard, hide/show the hole map, add a player, help, finish, and delete.
+- After the round, **Share the scorecard** makes a picture of the results to send by text or post.
+
+## Help
+The **Help** button on the Course page (and **Help** in the round menu) covers scoring, getting around, fixing a round and the map. New phones also see a short quick-start card on the Course page until their first round is finished.
+
 ## Getting around the map
-The Course tab map can be dragged, pinched and twisted with two fingers. The square button recentres it. Double-tap does the same.
+Drag, pinch or twist the map with two fingers. **Find me** shows where you're standing. **Recenter** appears once you've moved the map and puts it back. **Full map** opens the whole course, where **Map style** changes how it looks.
+
+## Updates
+When you upload a new version to GitHub, phones switch to it by themselves: straight away if the app is sitting on a quiet page, otherwise the next time it's closed and reopened.
 
 ## Editing the course
 - Tap anything on the Edit map (a tee pad, basket, tree, bed or corner) and a bar appears over the map with **Tee here**, **Basket here**, **Move here** or **Add corner here**. Stand on the spot and tap it.

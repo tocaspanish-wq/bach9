@@ -36,14 +36,14 @@ const IC = {
   tape: ic('<rect x="3" y="7" width="13" height="13" rx="6.5"/><circle cx="9.5" cy="13.5" r="2"/><path d="M16 17h5v-3"/>'), bend: ic('<circle cx="5" cy="19" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5C9 13 8 9 12 9s5-1.5 5.5-2.5"/>'),
   trash: ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'), walk: ic('<circle cx="13" cy="4" r="2"/><path d="M9 21l2-6 3 3v3M11 15l1-6-3 2-2 3M12 9l3 3 3 1"/>'),
   map: ic('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/>'), users: ic('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0113 0"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14a6 6 0 013.5 6"/>'),
-  chat: ic('<path d="M4 5h16v11H9l-5 4z"/>'), trophy: ic('<path d="M8 4h8v6a4 4 0 01-8 0z"/><path d="M8 6H4a4 4 0 004 4M16 6h4a4 4 0 01-4 4M12 14v4M8 21h8"/>'), send: ic('<path d="M4 12l16-8-6 17-3-7z"/>'), lock: ic('<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/>'), crown: ic('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor"/>'), camera: ic('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')
+  help: ic('<circle cx="12" cy="12" r="9.5"/><path d="M9.4 9.3a2.7 2.7 0 015.2 1c0 1.8-2.6 2.3-2.6 4"/><path d="M12 17.6v.1"/>'), chat: ic('<path d="M4 5h16v11H9l-5 4z"/>'), trophy: ic('<path d="M8 4h8v6a4 4 0 01-8 0z"/><path d="M8 6H4a4 4 0 004 4M16 6h4a4 4 0 01-4 4M12 14v4M8 21h8"/>'), send: ic('<path d="M4 12l16-8-6 17-3-7z"/>'), lock: ic('<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 018 0v3"/>'), crown: ic('<path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="currentColor"/>'), camera: ic('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>')
 };
 
 /* ================= state ================= */
 const S = {
   course: null, courseMissing: false, defaultCourse: null, players: [], rounds: [], active: null,
   view: 'home', holeIdx: 0, sumId: null, statsPid: null, previewIdx: 0, lastTab: 'home',
-  edit: null, mapCfg: Object.assign({ source: 'illus', contours: true, winter: false }, (({ source, winter }) => ({ source: source || 'illus', winter: !!winter }))(ls.get('dg.map2', {})), ls.get('dg.map3', {})), roundMap: true,
+  edit: null, mapCfg: Object.assign({ source: 'illus', contours: true, winter: false }, (({ source, winter }) => ({ source: source || 'illus', winter: !!winter }))(ls.get('dg.map2', {})), ls.get('dg.map3', {})), roundMap: ls.get('dg.roundMap', true),
   loaded: { course: false, rounds: false, players: false }, comments: [], me: ls.get('dg.me', null), feedN: 20, pend: {}
 };
 const T = { g: null };
@@ -190,7 +190,7 @@ function onOri(e) {
 }
 function locChanged() {
   maps.forEach(m => m.drawMe());
-  $$('[data-act="locate"]').forEach(b => { b.classList.toggle('on', Loc.on); b.setAttribute('aria-pressed', Loc.on); });
+  $$('[data-act="locate"]').forEach(b => { b.classList.toggle('on', Loc.on); b.setAttribute('aria-pressed', Loc.on); const t = b.querySelector('span'); if (t) t.textContent = Loc.on ? 'Showing me' : 'Find me'; });
   updateMeChips();
 }
 function meTarget() {
@@ -283,6 +283,11 @@ const featKind = f => f.type === 'boundary' ? 'Course area' : (lookLabel(f) || K
 function upgradeShapes(c) {
   const d = S.defaultCourse; const dv = (d && d.mapVersion) || 1;
   if (!d || (c.mapVersion || 1) >= dv) return false;
+  if (c.shapesEdited && (c.mapVersion || 1) < 6 && dv >= 6) { // v5/v6: the made-up front yard is gone (forest now) and the house stays, even on maps edited by hand
+    if (!c.features.some(f => f.id === 'house')) { const hs = d.features.find(f => f.id === 'house'); const at = c.features.findIndex(f => f.id === 'playhouse'); if (hs) c.features.splice(at < 0 ? c.features.length : at, 0, clone(hs)); }
+    c.features = c.features.map(f => ['walk-a', 'walk-b', 'bushes-south'].includes(f.id) ? clone(d.features.find(x => x.id === f.id) || f) : f);
+    c.mapVersion = 6; if (dv === 6) return true;
+  }
   if (c.shapesEdited) { // someone changed the shapes on a phone: don't overwrite their work, just say there's a newer drawing
     if (ls.get('dg.mapNotice', 0) < dv) { ls.set('dg.mapNotice', dv); setTimeout(() => toast('A newer drawn map came with this update. Edit > Settings > Reset shapes to use it. Tees and baskets stay.'), 900); }
     return false;
@@ -447,12 +452,14 @@ function render() {
   if (v === 'edit') return viewEdit();
   return viewHome();
 }
-function go(v, opts = {}) { S.view = v; if (!opts.keepScroll) window.scrollTo(0, 0); render(); maybeAskName(); }
+function go(v, opts = {}) { const from = S.view; S.view = v; if (!opts.keepScroll) window.scrollTo(0, 0); render(); if (from !== v) { const f = app().firstElementChild; if (f) f.classList.add('enter'); } maybeAskName(); }
 const syncLabel = () => ({ pending: 'Connecting…', local: 'Saved on this phone', syncing: 'Syncing…', synced: 'Synced', offline: 'Offline · saved on phone', error: 'Sync problem' }[Store.status] || '');
 const syncHTML = () => `<span class="sync" id="sync" data-s="${Store.status}"><i></i>${syncLabel()}</span>`;
 function paintSync() { const el = $('#sync'); if (el) { el.dataset.s = Store.status; el.innerHTML = `<i></i>${syncLabel()}`; } }
-const fab = (act, icon, label, cls = '') => `<button class="fab ${cls}" data-act="${act}" aria-label="${label}">${icon}</button>`;
-const locFab = () => `<button class="fab loc${Loc.on ? ' on' : ''}" data-act="locate" aria-label="Show my location" aria-pressed="${Loc.on}">${IC.nav}</button>`;
+// Map buttons carry a word as well as an icon, so nobody has to guess what they do.
+const fab = (act, icon, label, cls = '', text = '') => `<button class="fab${text ? ' lb' : ''}${cls ? ' ' + cls : ''}" data-act="${act}" aria-label="${label}">${icon}${text ? `<span>${text}</span>` : ''}</button>`;
+const locFab = () => `<button class="fab lb loc${Loc.on ? ' on' : ''}" data-act="locate" aria-label="Show where I am on the map" aria-pressed="${Loc.on}">${IC.nav}<span>${Loc.on ? 'Showing me' : 'Find me'}</span></button>`;
+const resetFab = () => fab('map-reset', IC.fit, 'Put the map back how it was', 'reset', 'Recenter');
 
 /* ---------- home ---------- */
 function viewHome() {
@@ -466,13 +473,14 @@ function viewHome() {
   }
   const tt = courseTotals(c); const act = activeRound(); const recent = doneRounds().slice(0, 3);
   let h = `<section class="hero"><div class="mapbox hero-map" id="homeMap"></div>
-<div class="hero-top"><div class="glass hero-card"><div class="hc-title"><button class="logo-btn" data-act="logo" aria-label="Show the course logo"><img src="icons/logo-192.jpg" alt=""></button><h1>${esc(c.name)}</h1></div><div class="chips-row"><span class="chip-s">${plural(tt.n, 'hole')}</span><span class="chip-s">Par ${tt.par}</span><span class="chip-s">${fd(tt.d)}</span><span class="grow"></span>${syncHTML()}</div></div></div>
-<div class="fabs">${locFab()}${fab('layers', IC.layers, 'Map style')}${fab('map-reset', IC.fit, 'Recentre the map')}${fab('fullmap', IC.expand, 'Open full map')}</div>
+<div class="hero-top"><div class="glass hero-card"><div class="hc-title"><button class="logo-btn" data-act="logo" aria-label="Show the course logo"><img src="icons/logo-192.jpg" alt=""></button><h1>${esc(c.name)}</h1><button class="help-pill" data-act="help" aria-label="How to use the app">${IC.help}<span>Help</span></button></div><div class="chips-row"><span class="chip-s">${plural(tt.n, 'hole')}</span><span class="chip-s">Par ${tt.par}</span><span class="chip-s">${fd(tt.d)}</span><span class="grow"></span>${syncHTML()}</div></div></div>
+<div class="fabs">${resetFab()}${locFab()}${fab('fullmap', IC.expand, 'Open the full map', '', 'Full map')}</div>
 <div class="me-chip glass" hidden></div><div class="map-hint" id="mapHint">Drag, pinch or twist with two fingers</div>
 <div class="hero-bottom">${act ? `<button class="cta glow" data-act="resume" data-id="${esc(act.id)}">${IC.play}Resume round · Hole ${resumeIdx(act) + 1}</button>` : `<button class="cta glow" data-act="start">${IC.play}Start a round</button>`}</div></section>
 <div class="page below">`;
+  if (showGuide()) h += guideCard();
   h += installCard();
-  if (c.draft) h += `<div class="note-card"><b>Placeholder spots.</b> Move the tees and baskets to where they really are in Edit.<div class="row gap"><a class="btn sm pri" href="#edit">Edit course</a><button class="btn sm" data-act="undraft">They're right</button></div></div>`;
+  if (c.draft && (!S.cloud || ls.get('dg.owner', null) === Store.courseId)) h += `<div class="note-card"><b>Placeholder spots.</b> Move the tees and baskets to where they really are in Edit.<div class="row gap"><a class="btn sm pri" href="#edit">Edit course</a><button class="btn sm" data-act="undraft">They're right</button></div></div>`;
   if (act) { const t2 = totals(act); h += `<div class="card pad live"><div class="row"><span class="live-dot"></span><b>Round in progress</b><span class="grow"></span><span class="muted small">${fmtTime(act.startedAt)}</span></div><div class="av-row">${act.players.map(p => { const t = t2.find(x => x.pid === p); return `<span class="av-item">${avatar(p, act, 'sm')}<span>${esc(pname(p, act))}</span><b class="${t.rel > 0 ? 'over' : t.rel < 0 ? 'under' : ''}">${t.thru ? relTxt(t.rel) : '–'}</b></span>`; }).join('')}</div></div>`; }
   h += `<h2 class="sh">Holes<span class="sh-sub">${multiLayout() ? esc(curLayout().name) + ' · ' : ''}Par ${tt.par} · ${fd(tt.d)}</span></h2>${layoutChips()}`;
   h += c.holes.length ? `<div class="hgrid">${c.holes.map((x, i) => holeCard(c, i)).join('')}</div>${holeArt(c)}` : '<div class="card"><p class="empty">No holes yet. Add some in Edit.</p></div>';
@@ -482,8 +490,23 @@ function viewHome() {
   app().innerHTML = h;
   const m = mount($('#homeMap'), { label: 'Course map, drag to move around', draw: mv => drawScene(mv, S.course, { showMandos: 'all' }), onTap: key => { if (key && key.startsWith('hole:')) { S.previewIdx = +key.split(':')[1]; go('hole'); } } });
   requestAnimationFrame(() => m.fit(0, coursePts(c), { t: 120, r: 24, b: 96, l: 24 }));
-  const mh = $('#mapHint'); const seen = ls.get('dg.mapHint', 0); if (mh) { if (seen >= 3) mh.remove(); else ls.set('dg.mapHint', seen + 1); }
+  const mh = $('#mapHint'); const seen = ls.get('dg.mapHint', 0); if (mh) { if (seen >= 3) mh.remove(); else if (!S.hintCounted) { S.hintCounted = true; ls.set('dg.mapHint', seen + 1); } }
   updateMeChips();
+}
+/* ---------- help ---------- */
+// A short "how it works" card for people new to the app. Goes away after their first finished round, or when they tap Got it.
+const showGuide = () => !ls.get('dg.guideHide', false);
+const guideCard = () => `<div class="card pad guide"><h3>Quick start</h3><ol class="steps"><li><b>1</b><span><strong>Start a round</strong> and pick the card.</span></li><li><b>2</b><span>Score each hole with <strong>+</strong> and <strong>−</strong>, or tap the score to pick a number.</span></li><li><b>3</b><span><strong>Finish round</strong> on the last hole. Results land in the Clubhouse.</span></li></ol><div class="row gap"><button class="btn sm" data-act="help">Help</button><button class="btn sm pri" data-act="guide-hide">Got it</button></div></div>`;
+const HELP = [
+  ['Scoring', 'Start each hole at –. The first <strong>+</strong> sets par and the first <strong>−</strong> sets one under, then they count up and down. Tap the score itself to pick any number.'],
+  ['Moving around', 'Swipe, tap a hole number along the top, or use <strong>Next hole</strong>. <strong>Course</strong> (top left) leaves the round saved; <strong>Resume round</strong> picks it back up.'],
+  ['Fixing a round', 'Open a finished round and tap <strong>Edit scores</strong>.'],
+  ['Plays like', 'Distance adjusted for elevation: about 3 ft per foot of drop or climb.'],
+  ['The map', '<strong>Find me</strong> shows your spot and distance to the basket. <strong>Recenter</strong> appears once you move the map.'],
+  ['Who sees it', 'Everyone with the invite link shares the course, scores and Clubhouse.']
+];
+function openHelp() {
+  openSheet(`<h2>Help</h2><div class="help">${HELP.map(([t, d]) => `<section><h3>${t}</h3><p>${d}</p></section>`).join('')}</div><button class="btn wide" data-act="install" style="margin-top:6px">Add to home screen</button><button class="cta" data-close style="margin-top:10px">Done</button>`, el => el.addEventListener('click', e => { if (e.target.closest('[data-close]')) closeSheet(); }));
 }
 // The wedding photo. Lives at the bottom of Home, and pops up on the finish screen for an ace, a personal best, or a phone's first round.
 const WED_ALT = 'Wedding day photo, with a Champion Roadrunner where the bride\'s face should be';
@@ -530,8 +553,8 @@ function activeRound() { if (S.active && S.active.status === 'active') return S.
 /* ---------- full map ---------- */
 function viewFullMap() {
   const c = S.course; if (!c) return go('home');
-  app().innerHTML = `<div class="mapbox full-map" id="fullMap"><div class="map-top"><button class="fab" data-act="back" aria-label="Back">${IC.left}</button><div class="glass title-pill">${esc(c.name)}</div><span class="fab ghost"></span></div>
-<div class="fabs">${locFab()}${fab('layers', IC.layers, 'Map style')}${fab('map-reset', IC.fit, 'Fit course')}</div><div class="me-chip glass" hidden></div><div class="credit">${esc(IMAGERY[S.mapCfg.source].credit)}</div></div>`;
+  app().innerHTML = `<div class="mapbox full-map" id="fullMap"><div class="map-top"><button class="fab lb" data-act="back" aria-label="Back to the course">${IC.left}<span>Back</span></button><div class="glass title-pill">${esc(c.name)}</div><span class="fab ghost"></span></div>
+<div class="fabs">${resetFab()}${locFab()}${fab('layers', IC.layers, 'Change how the map looks', '', 'Map style')}</div><div class="me-chip glass" hidden></div><div class="credit">${esc(IMAGERY[S.mapCfg.source].credit)}</div></div>`;
   const m = mount($('#fullMap'), { label: 'Full course map', draw: mv => drawScene(mv, S.course, { showMandos: 'all' }), onTap: key => { if (key && key.startsWith('hole:')) { S.previewIdx = +key.split(':')[1]; go('hole'); } } });
   requestAnimationFrame(() => m.fit(0, coursePts(c), { t: 80, r: 24, b: 60, l: 24 }));
   updateMeChips();
@@ -542,8 +565,8 @@ let pvMap = null;
 function viewPreview() {
   const c = S.course; if (!c || !c.holes.length) return go('home');
   const i = Math.min(Math.max(S.previewIdx, 0), c.holes.length - 1); S.previewIdx = i;
-  app().innerHTML = `<div class="round preview"><header class="rbar"><button class="icon-btn" data-act="back" aria-label="Back">${IC.left}</button><div class="rbar-t" id="pvTitle"></div><button class="icon-btn" data-act="start" aria-label="Play">${IC.play}</button></header>
-<div class="rmap-wrap"><div class="mapbox rmap tall" id="holeMap"><div class="map-chips"><button class="chip-g" id="zChip" data-act="playsinfo" aria-label="How plays like is worked out"></button></div><div class="fabs">${locFab()}${fab('layers', IC.layers, 'Map style')}${fab('map-reset', IC.fit, 'Fit hole')}</div><div class="me-chip glass" hidden></div><div class="prof" id="prof"></div></div></div>
+  app().innerHTML = `<div class="round preview"><header class="rbar"><button class="hbtn" data-act="back" aria-label="Back to the course">${IC.left}<span>Back</span></button><div class="rbar-t" id="pvTitle"></div><span class="hbtn ghost" aria-hidden="true"></span></header>
+<div class="rmap-wrap"><div class="mapbox rmap tall" id="holeMap"><div class="map-chips"><button class="chip-g" id="zChip" data-act="playsinfo" aria-label="How plays like is worked out"></button></div><div class="fabs">${locFab()}${resetFab()}</div><div class="me-chip glass" hidden></div><div class="prof" id="prof"></div></div></div>
 <div id="pvNote"></div><div class="rfoot"><div class="row gap"><button class="btn big" data-act="pv" data-d="-1" id="pvPrev">${IC.left}Previous</button><button class="btn big" data-act="pv" data-d="1" id="pvNext">Next${IC.right}</button></div><button class="cta" data-act="start">${IC.play}Play from here</button></div></div>`;
   pvMap = mount($('#holeMap'), { minK: 0.1, label: 'Hole map', draw: mv => drawScene(mv, S.course, { hole: S.previewIdx, hideOthers: true }) });
   paintPreview(false);
@@ -607,12 +630,13 @@ function saveActive(now) {
 let roundMap = null;
 function viewRound() {
   const r = S.active; if (!r) return go('home');
-  app().innerHTML = `<div class="round" id="roundEl"><header class="rbar"><button class="icon-btn" data-act="round-close" aria-label="Back to course">${IC.down}</button><div class="rbar-t" id="rTitle"></div><button class="icon-btn" data-act="round-menu" aria-label="Round menu">${IC.menu}</button></header>
+  app().innerHTML = `<div class="round" id="roundEl"><header class="rbar"><button class="hbtn" data-act="round-close" aria-label="Back to the course. The round stays saved">${IC.left}<span>Course</span></button><div class="rbar-t" id="rTitle"></div><button class="hbtn" data-act="round-menu" aria-label="Round menu"><span>Menu</span></button></header>
 <nav class="pager" id="pager" aria-label="Holes"></nav>
-<div class="rmap-wrap${S.roundMap ? '' : ' closed'}" id="rmapWrap"><div class="mapbox rmap" id="holeMap"><div class="map-chips"><button class="chip-g" id="zChip" data-act="playsinfo" aria-label="How plays like is worked out"></button></div><div class="fabs">${locFab()}${fab('layers', IC.layers, 'Map style')}${fab('map-reset', IC.fit, 'Fit hole')}</div><div class="me-chip glass" hidden></div><div class="prof" id="prof"></div></div></div>
+<div class="rmap-wrap${S.roundMap ? '' : ' closed'}" id="rmapWrap"><div class="mapbox rmap" id="holeMap"><div class="map-chips"><button class="chip-g" id="zChip" data-act="playsinfo" aria-label="How plays like is worked out"></button></div><div class="fabs">${locFab()}${resetFab()}</div><div class="me-chip glass" hidden></div><div class="prof" id="prof"></div></div></div>
 <div class="swipe" id="swipe"><div id="rNote"></div><div class="cards" id="cards"></div></div>
 <div class="rfoot"><div class="next-info" id="nextInfo"></div><button class="cta" id="nextBtn" data-act="hole" data-d="1"></button></div></div>`;
   roundMap = mount($('#holeMap'), { minK: 0.1, label: 'Hole map', draw: mv => drawScene(mv, S.course, { hole: roundCi(), hideOthers: true }) });
+  $('#roundEl').dataset.n = Math.min(r.players.length, 3); wake(true);
   bindSwipe($('#swipe'), d => changeHole(d)); bindSwipe($('#rTitle'), d => changeHole(d));
   paintHole(false); updateRound();
 }
@@ -621,7 +645,7 @@ function paintHole(animate, dir) {
   const r = S.active; const i = S.holeIdx; const rh = r.holes[i]; const c = S.course; const ci = roundCi();
   const live = ci != null ? holeData(c, ci) : null; const dz = live ? live.dz : rh.dz; const z = fz(dz);
   const dd = live ? live.d : rh.dist;
-  $('#rTitle').innerHTML = `<b>Hole ${i + 1}</b><span>Par ${rh.par} · ${fd(dd)}${isFlat(dz) ? '' : ` · plays ${fd(playsLike(dd, dz))}`}</span>`;
+  $('#rTitle').innerHTML = `<b>Hole ${i + 1}</b><span>Par ${rh.par} · ${fd(dd)}${isFlat(dz) || S.roundMap ? '' : ` · plays ${fd(playsLike(dd, dz))}`}</span>`;
   $('#zChip').innerHTML = shotLine(dd, dz);
   $('#rNote').innerHTML = teePhotoHTML(live && live.h, false) + noteHTML(live && live.h);
   if (roundMap && live && live.b) { const pts = [live.t, live.b, ...(live.h.path || []), ...(live.h.mandos || [])]; requestAnimationFrame(() => roundMap.fit(holeRotation(live.t, live.b), pts, { t: 58, r: 74, b: 60, l: 30 }, animate)); }
@@ -630,12 +654,12 @@ function paintHole(animate, dir) {
 }
 function updateRound() {
   const r = S.active; if (!r) return; const i = S.holeIdx; const n = r.holes.length; const rh = r.holes[i]; const tt = totals(r);
-  const el = $('#cards'); if (!el) return;
+  const el = $('#cards'); if (!el) return; const re = $('#roundEl'); if (re && re.dataset.n !== String(Math.min(r.players.length, 3))) { re.dataset.n = Math.min(r.players.length, 3); if (roundMap) setTimeout(() => paintHole(false), 50); }
+  const lead = leaderOf(tt);
   el.innerHTML = r.players.map(pid => {
     const s = (r.scores[pid] || [])[i]; const t = tt.find(x => x.pid === pid); const cls = scoreClass(s, rh.par);
-    const ctl = s == null ? `<button class="plus-one" data-act="sc" data-p="${esc(pid)}" data-d="1" aria-label="Enter score for ${esc(pname(pid, r))}">+</button>`
-      : `<button class="sb" data-act="sc" data-p="${esc(pid)}" data-d="-1" aria-label="One less">−</button><button class="sn ${cls}" data-act="pick" data-p="${esc(pid)}" aria-label="${s} strokes, ${scoreName(s, rh.par)}. Tap to pick a number">${s}</button><button class="sb" data-act="sc" data-p="${esc(pid)}" data-d="1" aria-label="One more">+</button>`;
-    return `<div class="pc" data-pid="${esc(pid)}">${avatar(pid, r)}<div class="pc-n"><b>${esc(pname(pid, r))}</b><span>${t.thru ? `<em class="${t.rel > 0 ? 'over' : t.rel < 0 ? 'under' : 'even'}">${relTxt(t.rel)}</em> · ${t.tot} thru ${t.thru}` : 'Not started'}${s != null ? ` · <i class="sname ${cls}">${scoreName(s, rh.par)}</i>` : ''}</span></div><div class="sc">${ctl}</div></div>`;
+    const ctl = `<button class="sb" data-act="sc" data-p="${esc(pid)}" data-d="-1" aria-label="One less">−</button><button class="sn ${s == null ? 'empty' : cls}" data-act="pick" data-p="${esc(pid)}" aria-label="${s == null ? 'No score yet' : `${s} strokes, ${scoreName(s, rh.par)}`}. Tap to pick a number">${s == null ? '<i class="dash"></i>' : s}</button><button class="sb" data-act="sc" data-p="${esc(pid)}" data-d="1" aria-label="One more">+</button>`;
+    return `<div class="pc" data-pid="${esc(pid)}">${avatar(pid, r)}<div class="pc-n"><b>${esc(pname(pid, r))}${lead === pid ? `<span class="pc-crown" title="In the lead">${IC.crown}</span>` : ''}</b><span>${t.thru ? `<em class="${t.rel > 0 ? 'over' : t.rel < 0 ? 'under' : 'even'}">${relTxt(t.rel)}</em> · ${t.tot} thru ${t.thru}` : 'Not started'}${s != null ? ` · <i class="sname ${cls}">${scoreName(s, rh.par)}</i>` : ''}</span></div><div class="sc">${ctl}</div></div>`;
   }).join('');
   const allSet = r.players.every(p => (r.scores[p] || [])[i] != null);
   $('#pager').innerHTML = r.holes.map((h, j) => { const done = r.players.every(p => (r.scores[p] || [])[j] != null); const first = (r.scores[r.players[0]] || [])[j]; return `<button class="pg${j === i ? ' cur' : ''}${done ? ' done' : ''}" data-act="goto" data-i="${j}" aria-label="Hole ${j + 1}${done ? ', scored' : ''}"><b>${j + 1}</b><i class="${done ? scoreClass(first, h.par) : ''}"></i></button>`; }).join('');
@@ -655,18 +679,40 @@ function bindSwipe(el, cb) {
   el.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; on = true; }, { passive: true });
   el.addEventListener('touchend', e => { if (!on) return; on = false; const t = e.changedTouches[0]; const dx = t.clientX - sx, dy = t.clientY - sy; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) cb(dx < 0 ? 1 : -1); }, { passive: true });
 }
+// Who's ahead mid-round: lowest score against par among players who have started, if nobody shares it.
+function leaderOf(tt) { const on = tt.filter(t => t.thru); if (tt.length < 2 || !on.length) return null; const best = Math.min(...on.map(t => t.rel)); const top = on.filter(t => t.rel === best); return top.length === 1 ? top[0].pid : null; }
+function setScore(pid, v) {
+  const r = S.active; if (!r) return; const i = S.holeIdx;
+  const arr = r.scores[pid] || (r.scores[pid] = r.holes.map(() => null)); const was = arr[i]; arr[i] = v;
+  haptic(v === 1 ? [30, 40, 60] : 10); saveActive(); updateRound();
+  const b = $(`.pc[data-pid="${CSS.escape(pid)}"] .nb.on`); if (b) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+  if (v === 1 && was !== 1) aceBurst(pname(pid, r));
+}
+function aceBurst(name) {
+  confetti(); const el = document.createElement('div'); el.className = 'ace-burst'; el.setAttribute('role', 'status');
+  el.innerHTML = `<b>ACE!</b><span>${esc(name)} got a hole in one</span>`; document.body.appendChild(el); setTimeout(() => el.remove(), 2600);
+}
+// Keep the screen on during a round, so the phone doesn't lock between holes.
+let wakeLock = null;
+async function wake(on) {
+  try {
+    if (on && !wakeLock && 'wakeLock' in navigator && document.visibilityState === 'visible') { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+    else if (!on && wakeLock) { const w = wakeLock; wakeLock = null; await w.release(); }
+  } catch (e) { wakeLock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && S.view === 'round') wake(true); });
 function scoreTap(pid, d) {
   const r = S.active; if (!r) return; const i = S.holeIdx; const par = r.holes[i].par;
   const arr = r.scores[pid] || (r.scores[pid] = r.holes.map(() => null)); const cur = arr[i];
   arr[i] = cur == null ? (d < 0 ? par - 1 : par) : Math.min(Math.max(cur + d, 1), 20);
-  haptic(); saveActive(); updateRound();
+  haptic(arr[i] === 1 ? [30, 40, 60] : 8); saveActive(); updateRound(); if (arr[i] === 1 && cur !== 1) aceBurst(pname(pid, r));
   const sn = $(`.pc[data-pid="${CSS.escape(pid)}"] .sn`); if (sn) { sn.classList.remove('pop'); void sn.offsetWidth; sn.classList.add('pop'); }
 }
 function openPicker(pid, rr, ii, after) {
   const r = rr || S.active; const i = ii ?? S.holeIdx; const par = r.holes[i].par; const cur = (r.scores[pid] || [])[i];
   const nums = Array.from({ length: 12 }, (_, k) => k + 1);
   openSheet(`<h2>${esc(pname(pid, r))} · Hole ${i + 1}</h2><p class="muted small">Par ${par}</p><div class="pick">${nums.map(v => `<button class="pk ${scoreClass(v, par)}${v === cur ? ' cur' : ''}" data-v="${v}"><b>${v}</b><span>${scoreName(v, par)}</span></button>`).join('')}</div>${cur != null && !after ? '<button class="btn ghost danger" data-clear style="width:100%;margin-top:10px">Clear score</button>' : ''}`, el => {
-    el.addEventListener('click', e => { const b = e.target.closest('[data-v]'); const cl = e.target.closest('[data-clear]'); if (!b && !cl) return; (r.scores[pid] = r.scores[pid] || r.holes.map(() => null))[i] = b ? +b.dataset.v : null; haptic(); closeSheet(); if (after) after(); else { saveActive(); updateRound(); } });
+    el.addEventListener('click', e => { const b = e.target.closest('[data-v]'); const cl = e.target.closest('[data-clear]'); if (!b && !cl) return; const was = (r.scores[pid] || [])[i]; (r.scores[pid] = r.scores[pid] || r.holes.map(() => null))[i] = b ? +b.dataset.v : null; haptic(); closeSheet(); if (after) after(); else { saveActive(); updateRound(); if (b && +b.dataset.v === 1 && was !== 1) aceBurst(pname(pid, r)); } });
   }, null, 'compact');
 }
 async function finishRound() {
@@ -679,16 +725,17 @@ async function finishRound() {
     r.players.forEach(p => { r.scores[p] = r.holes.map((h, j) => (r.scores[p] || [])[j] == null ? h.par : r.scores[p][j]); });
   }
   r.status = 'done'; r.finishedAt = Date.now(); saveActive(true); haptic(25);
-  S.sumId = r.id; S.active = null; S.celebrate = true; go('summary');
+  S.sumId = r.id; S.active = null; S.celebrate = true; ls.set('dg.guideHide', true); wake(false); go('summary');
 }
 async function roundMenu() {
   const r = S.active; if (!r) return;
-  const ans = await ask('Round', '', [{ label: 'Scorecard', v: 'card' }, { label: S.roundMap ? 'Hide hole map' : 'Show hole map', v: 'map' }, { label: 'Add a player', v: 'add' }, { label: 'Finish round', cls: 'pri', v: 'finish' }, { label: 'Discard round', cls: 'danger', v: 'discard' }]);
+  const ans = await ask('Round', '', [{ label: 'Scorecard', v: 'card' }, { label: S.roundMap ? 'Hide hole map' : 'Show hole map', v: 'map' }, { label: 'Add a player', v: 'add' }, { label: 'Help', v: 'help' }, { label: 'Finish round', cls: 'pri', v: 'finish' }, { label: 'Discard round', cls: 'danger', v: 'discard' }]);
   if (ans === 'card') { S.sumId = r.id; go('summary'); }
-  else if (ans === 'map') { S.roundMap = !S.roundMap; $('#rmapWrap').classList.toggle('closed', !S.roundMap); if (S.roundMap) setTimeout(() => paintHole(false), 320); }
+  else if (ans === 'map') { S.roundMap = !S.roundMap; ls.set('dg.roundMap', S.roundMap); $('#rmapWrap').classList.toggle('closed', !S.roundMap); if (S.roundMap) setTimeout(() => paintHole(false), 320); else paintHole(false); }
+  else if (ans === 'help') openHelp();
   else if (ans === 'finish') finishRound();
   else if (ans === 'add') addToRound();
-  else if (ans === 'discard') { const ok = await ask('Discard this round?', 'All of its scores will be deleted.', [{ label: 'Discard round', cls: 'danger', v: true }, { label: 'Keep it', v: false }]); if (ok) { Store.remove('rounds', r.id); S.rounds = S.rounds.filter(x => x.id !== r.id); S.active = null; go('home'); toast('Round discarded.'); } }
+  else if (ans === 'discard') { const ok = await ask('Discard this round?', 'All of its scores will be deleted.', [{ label: 'Discard round', cls: 'danger', v: true }, { label: 'Keep it', v: false }]); if (ok) { Store.remove('rounds', r.id); S.rounds = S.rounds.filter(x => x.id !== r.id); S.active = null; wake(false); go('home'); toast('Round discarded.'); } }
 }
 function addToRound() {
   const r = S.active; const avail = S.players.filter(p => !r.players.includes(p.id));
@@ -707,7 +754,7 @@ function viewSummary() {
   const par = sum(r.holes.map(h => h.par)); const dd = sum(r.holes.map(h => h.dist || 0)); const isActive = r.status === 'active';
   const win = !isActive && tt.length > 1 && tt[0].complete && !(tt[1].complete && tt[1].tot === tt[0].tot) ? tt[0] : null;
   const celebrate = S.celebrate; S.celebrate = false; const editing = !isActive && S.rEdit === r.id;
-  let h = `<div class="round summary"><header class="rbar"><button class="icon-btn" data-act="${isActive ? 'backround' : 'sum-close'}" aria-label="Close">${isActive ? IC.down : IC.x}</button><div class="rbar-t"><b>${isActive ? 'Scorecard' : editing ? 'Editing scores' : 'Round complete'}</b><span>${fmtDate(r.startedAt)} · ${fmtTime(r.startedAt)}</span></div>${!isActive && navigator.share ? `<button class="icon-btn" data-act="share" data-id="${esc(r.id)}" aria-label="Share">${IC.share}</button>` : '<span class="icon-btn ghost"></span>'}</header><div class="page">`;
+  let h = `<div class="round summary"><header class="rbar"><button class="icon-btn" data-act="${isActive ? 'backround' : 'sum-close'}" aria-label="Close">${isActive ? IC.down : IC.x}</button><div class="rbar-t"><b>${isActive ? 'Scorecard' : editing ? 'Editing scores' : 'Round complete'}</b><span>${fmtDate(r.startedAt)} · ${fmtTime(r.startedAt)}</span></div>${!isActive ? `<button class="icon-btn" data-act="share-img" data-id="${esc(r.id)}" aria-label="Share the scorecard">${IC.share}</button>` : '<span class="icon-btn ghost"></span>'}</header><div class="page">`;
   if (win || (!isActive && tt.length === 1)) { const w = win || tt[0]; const rt = ratingOf(r, w.pid); h += `<div class="podium${celebrate ? ' cele' : ''}">${avatar(w.pid, r, 'xl')}<div class="pod-n">${tt.length > 1 ? 'Winner' : 'Final'}</div><div class="pod-name">${esc(pname(w.pid, r))}</div><div class="pod-score"><b>${w.tot}</b><span class="${w.rel > 0 ? 'over' : w.rel < 0 ? 'under' : ''}">${relTxt(w.rel)}</span></div>${rt ? `<div class="pod-rt">Rating <b>${rt.rating}</b>${rt.prov ? ' · early' : ''}</div>` : ''}</div>`; }
   const lyr = S.course && S.course.layouts.find(l => l.id === (r.layout || 'main')); const older = lyr && (r.rev || 1) < (lyr.rev || 1);
   h += `<div class="sub-line">${multiLayout() || older ? `${esc(r.layoutName || (lyr && lyr.name) || 'Main')}${older ? ' (earlier version)' : ''} · ` : ''}${plural(r.holes.length, 'hole')} · Par ${par} · ${fd(dd)}${r.editedAt ? ' · edited' : ''}</div>`;
@@ -716,6 +763,7 @@ function viewSummary() {
   if (wed) { ls.set('dg.wedSeen', true); h += `<div class="card pad wed-card">${polaroid('sm')}<div class="wed-txt"><b>${esc(wed)}</b><span>Some commitments last forever.</span></div></div>`; }
   h += `<h2 class="sh">Scorecard${!isActive && !editing ? '<button class="link" data-act="r-edit">Edit scores</button>' : ''}</h2>${editing ? '<p class="fine edit-tip">Tap any score to change it. Changes save straight away and everyone sees them.</p>' : ''}<div class="card scroll${editing ? ' editing' : ''}">${scorecardHTML(r, editing)}</div>`;
   if (editing) h += '<button class="cta" data-act="r-editdone" style="margin-top:12px">Done editing</button>';
+  if (!isActive && !editing) h += `<button class="btn wide share-btn" data-act="share-img" data-id="${esc(r.id)}">${IC.share}Share the scorecard</button>`;
   if (!isActive) h += `<p class="fine">Ratings: 1000 is an average round on this layout. Each stroke better adds ${Math.round(180 / r.holes.length)}, each stroke worse takes ${Math.round(180 / r.holes.length)} away. * means early: fewer than three rounds on this layout, so it compares with par.</p>`;
   if (!isActive) { const cms = S.comments.filter(c => c.round === r.id).sort((a, b) => a.at - b.at); h += `<h2 class="sh">Comments${cms.length ? `<span class="cnt">${cms.length}</span>` : ''}</h2><div class="card pad cm-card">${cms.length ? cms.map(cmHTML).join('') : `<p class="muted small cm-empty">${celebrate ? 'How did it go? Leave a note for the group.' : 'No comments yet. Say something about the round.'}</p>`}${composer(r.id, cms.length ? 'Reply' : 'Add a comment')}</div>`; }
   h += `<div class="stack" style="margin-top:16px">${isActive ? '<button class="cta" data-act="backround">Back to scoring</button>' : '<button class="cta" data-act="sum-close">Done</button>'}${!isActive ? `<button class="btn ghost danger" data-act="delround" data-id="${esc(r.id)}">Delete this round</button>` : ''}</div></div></div>`;
@@ -727,6 +775,65 @@ function confetti() {
   const host = document.createElement('div'); host.className = 'confetti'; const cols = ['#3ddc84', '#ffc531', '#0a84ff', '#ff5a5f', '#9b8cff'];
   host.innerHTML = Array.from({ length: 36 }, (_, i) => `<i style="left:${Math.random() * 100}%;background:${cols[i % 5]};animation-delay:${Math.random() * 0.4}s;transform:rotate(${Math.random() * 360}deg)"></i>`).join('');
   document.body.appendChild(host); setTimeout(() => host.remove(), 2600);
+}
+/* ---------- share a round as a picture ---------- */
+const CV_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+const loadSrc = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+async function roundImage(r) {
+  const W = 1080, P = 64; const tt = totals(r).filter(t => t.thru).sort((a, b) => a.tot - b.tot); const rows = tt.slice(0, 6); const n = r.holes.length;
+  const H = 790 + rows.length * 96 + (rows.length + 2) * 64;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+  const bg = g.createLinearGradient(0, 0, W * 0.4, H); bg.addColorStop(0, '#14532f'); bg.addColorStop(1, '#06180e'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  g.globalAlpha = 0.07; g.strokeStyle = '#fff'; g.lineWidth = 2; for (let k = 0; k < 7; k++) { g.beginPath(); g.arc(W - 40, 120, 120 + k * 70, 0, Math.PI * 2); g.stroke(); } g.globalAlpha = 1;
+  const rr = (x, y, w, h, rad) => { g.beginPath(); g.moveTo(x + rad, y); g.arcTo(x + w, y, x + w, y + h, rad); g.arcTo(x + w, y + h, x, y + h, rad); g.arcTo(x, y + h, x, y, rad); g.arcTo(x, y, x + w, y, rad); g.closePath(); };
+  const txt = (t, x, y, size, color, weight = 700, align = 'left') => { g.font = `${weight} ${size}px ${CV_FONT}`; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'alphabetic'; g.fillText(t, x, y); };
+  const logo = await loadSrc('icons/logo-192.jpg');
+  if (logo) { g.save(); rr(P, P, 150, 150, 36); g.clip(); g.drawImage(logo, P, P, 150, 150); g.restore(); }
+  txt(r.course || (S.course && S.course.name) || 'The Bach9', P + 180, P + 74, 64, '#ffffff', 800);
+  txt(`${new Date(r.startedAt).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' })}`, P + 182, P + 120, 30, 'rgba(255,255,255,.72)', 500);
+  const par = r.holes.reduce((a, h) => a + h.par, 0);
+  txt(`${plural(n, 'hole')} · Par ${par}${r.layoutName && multiLayout() ? ' · ' + r.layoutName : ''}`, P + 182, P + 160, 30, 'rgba(255,255,255,.72)', 500);
+  let y = P + 230;
+  const w = rows[0]; const tie = rows.length > 1 && rows[1].tot === w.tot;
+  rr(P, y, W - 2 * P, 230, 40); const wg = g.createLinearGradient(P, y, W - P, y + 230); wg.addColorStop(0, 'rgba(255,214,90,.22)'); wg.addColorStop(1, 'rgba(255,255,255,.06)'); g.fillStyle = wg; g.fill();
+  txt(tie ? 'TIED AT THE TOP' : rows.length > 1 ? 'WINNER' : 'ROUND', P + 44, y + 70, 26, '#ffd65a', 800);
+  txt(tie ? rows.filter(t => t.tot === w.tot).map(t => pname(t.pid, r)).join(' & ') : pname(w.pid, r), P + 44, y + 150, 72, '#ffffff', 800);
+  txt(String(w.tot), W - P - 44, y + 150, 110, '#ffffff', 800, 'right');
+  txt(relTxt(w.rel), W - P - 44, y + 196, 34, w.rel > 0 ? '#ffb070' : w.rel < 0 ? '#6ee7a0' : 'rgba(255,255,255,.7)', 700, 'right');
+  y += 290;
+  rows.forEach((t, i) => {
+    txt(String(i + 1), P + 20, y + 58, 34, 'rgba(255,255,255,.5)', 700);
+    txt(pname(t.pid, r), P + 80, y + 58, 44, '#ffffff', 700);
+    txt(String(t.tot), W - P - 150, y + 58, 44, '#ffffff', 800, 'right');
+    txt(relTxt(t.rel), W - P - 20, y + 58, 38, t.rel > 0 ? '#ffb070' : t.rel < 0 ? '#6ee7a0' : 'rgba(255,255,255,.7)', 700, 'right');
+    g.fillStyle = 'rgba(255,255,255,.1)'; g.fillRect(P, y + 88, W - 2 * P, 2); y += 96;
+  });
+  y += 40; const nameW = 210, totW = 100, hw = (W - 2 * P - nameW - totW) / n;
+  rr(P - 16, y - 16, W - 2 * P + 32, (rows.length + 2) * 64 + 24, 30); g.fillStyle = 'rgba(0,0,0,.22)'; g.fill();
+  const cellY = (k) => y + k * 64 + 44;
+  txt('Hole', P + 10, cellY(0), 26, 'rgba(255,255,255,.55)', 700); txt('Par', P + 10, cellY(1), 26, 'rgba(255,255,255,.55)', 700);
+  r.holes.forEach((h, j) => { const cx = P + nameW + hw * (j + 0.5); txt(String(j + 1), cx, cellY(0), 26, 'rgba(255,255,255,.55)', 700, 'center'); txt(String(h.par), cx, cellY(1), 26, 'rgba(255,255,255,.55)', 600, 'center'); });
+  txt('Total', W - P - 10, cellY(0), 26, 'rgba(255,255,255,.55)', 700, 'right');
+  const COL = { ace: '#f2b705', eagle: '#12a150', birdie: '#12a150', bogey: '#ee7d1a', double: '#e5484d' };
+  rows.forEach((t, k) => {
+    const yy = cellY(k + 2); let nm = pname(t.pid, r); g.font = `700 30px ${CV_FONT}`; while (g.measureText(nm).width > nameW - 20 && nm.length > 2) nm = nm.slice(0, -2) + '…';
+    txt(nm, P + 10, yy, 30, '#ffffff', 700);
+    r.holes.forEach((h, j) => { const v = (r.scores[t.pid] || [])[j]; if (v == null) return; const cx = P + nameW + hw * (j + 0.5); const c = scoreClass(v, h.par); const rad = Math.min(24, hw / 2 - 4);
+      if (COL[c]) { g.fillStyle = COL[c]; if (c === 'bogey' || c === 'double') { rr(cx - rad, yy - rad - 10, rad * 2, rad * 2, 8); g.fill(); } else { g.beginPath(); g.arc(cx, yy - 10, rad, 0, Math.PI * 2); g.fill(); } }
+      txt(String(v), cx, yy, 30, c === 'ace' ? '#2a1d00' : '#ffffff', 800, 'center'); });
+    txt(String(t.tot), W - P - 10, yy, 32, '#ffffff', 800, 'right');
+  });
+  txt('Till death do us par.', W / 2, H - 56, 30, 'rgba(255,255,255,.55)', 600, 'center');
+  return new Promise(res => cv.toBlob(b => res(b), 'image/png'));
+}
+async function shareRoundImage(id) {
+  const r = S.rounds.find(x => x.id === id); if (!r) return;
+  if (!totals(r).some(t => t.thru)) { toast('No scores to share yet.'); return; }
+  const blob = await roundImage(r); if (!blob) { toast('Could not make the picture.'); return; }
+  const name = `The Bach9 ${new Date(r.startedAt).toISOString().slice(0, 10)}.png`; const file = new File([blob], name, { type: 'image/png' });
+  try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: 'The Bach9 scorecard' }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  const url = URL.createObjectURL(blob); openLightbox(null, url, 'Scorecard picture. Press and hold to save it.');
+  const a = document.createElement('a'); a.href = url; a.download = name; if (!/iPhone|iPad|Android/i.test(navigator.userAgent)) a.click();
 }
 function compareLine(r, t) {
   if (!t.complete) return '';
@@ -1430,7 +1537,8 @@ const ACT = {
   'e-teephoto-del': () => { const e = ED(); const hh = e.work.holes[e.sel.i]; if (!hh || !hh.teePhoto) return; snapshot(); delete hh.teePhoto; changed(); paintPanel(); }, setme: a => { S.me = a.dataset.id; ls.set('dg.me', a.dataset.id); toast('Saved. This phone is yours now.'); render(); },
   'p-rename': a => renamePlayer(a.dataset.id), feedmore: () => { S.feedN = (S.feedN || 20) + 20; render(); },
   'cm-del': async a => { const ok = await ask('Delete this?', '', [{ label: 'Delete', cls: 'danger', v: true }, { label: 'Keep it', v: false }]); if (!ok) return; const cm = S.comments.find(c => c.id === a.dataset.id); (cm && cm.photos || []).forEach(id => Store.removePhoto(id)); Store.remove('comments', a.dataset.id); S.comments = S.comments.filter(c => c.id !== a.dataset.id); render(); },
-  'round-close': () => { saveActive(true); go('home'); },
+  'round-close': () => { saveActive(true); wake(false); go('home'); },
+  setsc: a => setScore(a.dataset.p, +a.dataset.v), 'share-img': a => shareRoundImage(a.dataset.id), help: () => openHelp(), 'guide-hide': () => { ls.set('dg.guideHide', true); const g = $('.guide'); if (g) { g.classList.add('bye'); setTimeout(render, 260); } else render(); },
   'round-menu': () => roundMenu(),
   hole: a => { if (a.dataset.d === 'finish') return finishRound(); changeHole(+a.dataset.d); },
   goto: a => { const j = +a.dataset.i; const d = j - S.holeIdx; if (d) { S.holeIdx = j; haptic(6); paintHole(true, d > 0 ? 1 : -1); updateRound(); maps.forEach(m => m.drawMe()); } },
@@ -1578,7 +1686,7 @@ function openInstall() {
 ${isStandalone() ? '<div class="note-card">You\'re already using the home screen app.</div>' : ''}${direct}<h3 class="sheet-sub">${esc(INSTALL[k].t)}</h3>${stepsHTML(k)}
 <details class="iother"><summary>Using something else?</summary>${others.map(x => `<h3 class="sheet-sub">${esc(INSTALL[x].t)}</h3>${stepsHTML(x)}`).join('')}</details>`, null, null, 'tall');
 }
-const installCard = () => isStandalone() || ls.get('dg.installHide', false) ? '' : `<div class="inst-card"><img src="icons/logo-192.jpg" alt=""><div class="grow"><b>Add The Bach9 to your home screen</b><span>One tap to open, works with no signal.</span></div><button class="btn sm pri" data-act="install">Show me</button><button class="inst-x" data-act="install-hide" aria-label="Hide">${IC.x}</button></div>`;
+const installCard = () => isStandalone() || ls.get('dg.installHide', false) ? '' : `<div class="inst-card"><img src="icons/logo-192.jpg" alt=""><div class="grow"><b>Add The Bach9 to your home screen</b><span>One tap to open, works with no signal.</span><button class="btn sm pri" data-act="install">Show me</button></div><button class="inst-x" data-act="install-hide" aria-label="Hide this">${IC.x}</button></div>`;
 
 /* ================= private invite ================= */
 // With sync on, the course only opens from an invite link (…/?c=CODE). The code is kept on the phone and in the page address,
@@ -1639,5 +1747,12 @@ const inviteCard = () => S.cloud && Store.mode === 'cloud' ? `<h2 class="sh">Inv
   }
   await Store.init(cfg, S.defaultCourse);
   if (ls.get('dg.loc', false) && 'geolocation' in navigator && navigator.permissions) { try { const st = await navigator.permissions.query({ name: 'geolocation' }); if (st.state === 'granted') Loc.start(); } catch (e) { /* ignore */ } }
-  if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
+    // When a new version of the app arrives, switch to it at a quiet moment: straight away on a calm page, otherwise next time the app is put away.
+    const had = !!navigator.serviceWorker.controller; let ready = false;
+    const calm = () => ['home', 'club', 'players'].includes(S.view) && !$('#sheetHost').firstElementChild && !typing();
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || ready) return; ready = true; if (calm()) setTimeout(() => { if (calm()) location.reload(); }, 1200); });
+    document.addEventListener('visibilitychange', () => { if (ready && document.visibilityState === 'hidden') location.reload(); });
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
 })();

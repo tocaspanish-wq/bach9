@@ -80,7 +80,7 @@ ${illDefs(this.id)}</defs><g class="w"><g class="base"></g><g class="ill"></g><g
     s.addEventListener('pointermove', e => this.move(e));
     s.addEventListener('pointerup', e => this.up(e));
     s.addEventListener('pointercancel', e => { this.ptrs.delete(e.pointerId); this.drag = null; });
-    if (!o.fixed) s.addEventListener('wheel', e => { e.preventDefault(); this.stopAnim(); this.zoom(Math.exp(e.deltaY * 0.0015), this.toRoot(e.clientX, e.clientY)); }, { passive: false });
+    if (!o.fixed) s.addEventListener('wheel', e => { e.preventDefault(); this.stopAnim(); this.setAway(true); this.zoom(Math.exp(e.deltaY * 0.0015), this.toRoot(e.clientX, e.clientY)); }, { passive: false });
     this.ro = new ResizeObserver(() => { if (this.lastFit) this.fit(this.lastFit.rot, this.lastFit.pts, this.lastFit.pad, false); else this.queue(); });
     this.ro.observe(host);
     this.renderBase();
@@ -111,10 +111,12 @@ ${illDefs(this.id)}</defs><g class="w"><g class="base"></g><g class="ill"></g><g
   }
   fit(rot, pts, pad, animate) {
     this.lastFit = { rot, pts, pad }; const t = this.target(rot, pts, pad == null ? 24 : pad);
-    this.home = t;
+    this.home = t; this.setAway(false);
     if (animate) this.fly(t, 520); else { this.stopAnim(); this.cam = t; this.apply(); }
   }
-  reset(animate = true) { if (this.home) { if (animate) this.fly(this.home, 420); else { this.cam = Object.assign({}, this.home); this.apply(); } } }
+  // "away" means the person has moved the map off its starting view; the Recenter button only shows then
+  setAway(v) { if (this.away === v) return; this.away = v; [this.host, this.host.parentElement].forEach(el => el && el.classList.toggle('away', v)); }
+  reset(animate = true) { this.setAway(false); if (this.home) { if (animate) this.fly(this.home, 420); else { this.cam = Object.assign({}, this.home); this.apply(); } } }
   stopAnim() { if (this.anim) { cancelAnimationFrame(this.anim); this.anim = 0; } }
   fly(t, ms) {
     this.stopAnim(); const s = Object.assign({}, this.cam); const dr = angDiff(s.rot, t.rot); const t0 = performance.now();
@@ -204,6 +206,7 @@ ${illDefs(this.id)}</defs><g class="w"><g class="base"></g><g class="ill"></g><g
       if (dragged) { this.o.onDragEnd && this.o.onDragEnd(d.key); return; }
       if (!d.bg) { this.o.onTap && this.o.onTap(d.key, true); return; }
     }
+    if (this.moved >= 8 && !this.o.fixed) this.setAway(true);
     if (this.moved < 8 && this.ptrs.size === 0) {
       if (this.tapEl && this.o.onTap) { this.o.onTap(this.tapEl.dataset.tap, false); return; }
       const now = Date.now(); if (!this.o.fixed && now - this.lastTap < 320) this.reset(); this.lastTap = now;
