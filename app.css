@@ -724,3 +724,11 @@ img.ph[data-state=ok]{animation:none;background:none}img.ph[data-state=missing]{
 .hbtn.ghost{visibility:hidden}
 .map-top .fab.lb{height:46px}
 .pola.sm{width:118px}.pola.sm .pola-cap{font-size:11px;white-space:nowrap}
+/* send button stays quiet until there's something to post */
+.composer .send{background:var(--card2);color:var(--muted);transition:transform .12s,background .15s,color .15s}
+.composer.has .send{background:var(--accent);color:var(--accent-ink)}
+/* other people's live rounds */
+.live.other .live-who{margin:6px 0 10px;font-size:17px;font-weight:600}
+.stale .row{margin-top:10px}
+/* the map tip sits bottom-left, clear of the labelled map buttons */
+.map-hint{left:14px;right:auto;transform:none;white-space:normal;max-width:calc(100% - 180px);line-height:1.3;border-radius:14px}

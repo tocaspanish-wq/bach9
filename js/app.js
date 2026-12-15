@@ -44,7 +44,7 @@ const S = {
   course: null, courseMissing: false, defaultCourse: null, players: [], rounds: [], active: null,
   view: 'home', holeIdx: 0, sumId: null, statsPid: null, previewIdx: 0, lastTab: 'home',
   edit: null, mapCfg: Object.assign({ source: 'illus', contours: true, winter: false }, (({ source, winter }) => ({ source: source || 'illus', winter: !!winter }))(ls.get('dg.map2', {})), ls.get('dg.map3', {})), roundMap: ls.get('dg.roundMap', true),
-  loaded: { course: false, rounds: false, players: false }, comments: [], me: ls.get('dg.me', null), feedN: 20, pend: {}
+  loaded: { course: false, rounds: false, players: false }, comments: [], me: ls.get('dg.me', null), feedN: 20, pend: {}, drafts: {}
 };
 const T = { g: null };
 let proj = null;
@@ -481,6 +481,8 @@ function viewHome() {
   if (showGuide()) h += guideCard();
   h += installCard();
   if (c.draft && (!S.cloud || ls.get('dg.owner', null) === Store.courseId)) h += `<div class="note-card"><b>Placeholder spots.</b> Move the tees and baskets to where they really are in Edit.<div class="row gap"><a class="btn sm pri" href="#edit">Edit course</a><button class="btn sm" data-act="undraft">They're right</button></div></div>`;
+  if (!act) liveRounds().slice(0, 2).forEach(r => { h += `<div class="card pad live other"><div class="row"><span class="live-dot"></span><b>Live now</b><span class="grow"></span><span class="muted small">Hole ${resumeIdx(r) + 1}</span></div><p class="live-who">${esc(namesOf(r))}</p><div class="row gap"><button class="btn sm" data-act="resume" data-id="${esc(r.id)}">Follow</button><button class="btn sm pri" data-act="join" data-id="${esc(r.id)}">Join the card</button></div></div>`; });
+  staleRounds().slice(0, 2).forEach(r => { const t2 = totals(r); const thru = Math.max(0, ...t2.map(t => t.thru)); h += `<div class="note-card soft stale"><b>Unfinished round from ${fmtDate(r.startedAt)}</b><span class="muted"> · ${esc(namesOf(r))}${thru ? ` · thru ${thru}` : ''}</span><div class="row gap"><button class="btn sm" data-act="resume" data-id="${esc(r.id)}">Resume</button>${thru ? `<button class="btn sm" data-act="stale-finish" data-id="${esc(r.id)}">Finish it</button>` : ''}<button class="btn sm ghost danger" data-act="stale-discard" data-id="${esc(r.id)}">Discard</button></div></div>`; });
   if (act) { const t2 = totals(act); h += `<div class="card pad live"><div class="row"><span class="live-dot"></span><b>Round in progress</b><span class="grow"></span><span class="muted small">${fmtTime(act.startedAt)}</span></div><div class="av-row">${act.players.map(p => { const t = t2.find(x => x.pid === p); return `<span class="av-item">${avatar(p, act, 'sm')}<span>${esc(pname(p, act))}</span><b class="${t.rel > 0 ? 'over' : t.rel < 0 ? 'under' : ''}">${t.thru ? relTxt(t.rel) : '–'}</b></span>`; }).join('')}</div></div>`; }
   h += `<h2 class="sh">Holes<span class="sh-sub">${multiLayout() ? esc(curLayout().name) + ' · ' : ''}Par ${tt.par} · ${fd(tt.d)}</span></h2>${layoutChips()}`;
   h += c.holes.length ? `<div class="hgrid">${c.holes.map((x, i) => holeCard(c, i)).join('')}</div>${holeArt(c)}` : '<div class="card"><p class="empty">No holes yet. Add some in Edit.</p></div>';
@@ -516,7 +518,8 @@ function wedMoment(r, tt) {
   for (const t of tt) if (compareLine(r, t).startsWith('New personal best')) return `New personal best for ${pname(t.pid, r)}`;
   return ls.get('dg.wedSeen', false) ? null : 'First round in the books';
 }
-function resumeIdx(r) { const i = r.holes.findIndex((h, j) => r.players.some(p => (r.scores[p] || [])[j] == null)); return i < 0 ? r.holes.length - 1 : i; }
+// Where the group is: the hole after the furthest one anyone has scored, in playing order (rounds can start on any hole).
+function resumeIdx(r) { const n = r.holes.length, st = r.startHole || 0; let last = -1; for (let k = 0; k < n; k++) { const j = (st + k) % n; if (r.players.some(p => (r.scores[p] || [])[j] != null)) last = k; } return (st + Math.min(last + 1, n - 1)) % n; }
 // Hole cards: a small drawing of each hole, tee at the bottom, basket at the top. The yard drawing is made once (holeArt) and reused by every card.
 function holeCard(c, i) {
   const d = holeData(c, i); const z = fz(d.dz); const h = d.h;
@@ -549,7 +552,15 @@ function roundRow(r) {
   const tt = totals(r).slice().sort((a, b) => a.tot - b.tot);
   return `<button class="li" data-act="openround" data-id="${esc(r.id)}"><span class="avs">${tt.slice(0, 3).map(t => avatar(t.pid, r, 'xs')).join('')}</span><span class="grow"><span class="t">${fmtDate(r.startedAt)}${r.status === 'active' ? ' <em class="tag">Live</em>' : ''}</span><span class="m">${tt.map(t => `${esc(pname(t.pid, r))} ${t.thru ? relTxt(t.rel) : '–'}`).join(' · ')}</span></span>${IC.right}</button>`;
 }
-function activeRound() { if (S.active && S.active.status === 'active') return S.active; return S.rounds.find(r => r.status === 'active') || null; }
+// A round in progress belongs to this phone if you're on the card or you started it here. Other people's live rounds
+// show as a "Live now" card you can follow or join. A round nobody has touched for 12 hours counts as abandoned.
+const STALE_MS = 12 * 3600e3;
+const isStale = r => Date.now() - (r.updatedAt || r.startedAt || 0) > STALE_MS;
+const onCard = r => { const me = meId(); return !!(me && (r.players.includes(me) || r.by === me)) || ls.get('dg.started', []).includes(r.id); };
+function activeRound() { if (S.active && S.active.status === 'active') return S.active; return S.rounds.find(r => r.status === 'active' && onCard(r) && !isStale(r)) || null; }
+const liveRounds = () => S.rounds.filter(r => r.status === 'active' && !onCard(r) && !isStale(r) && !(S.active && S.active.id === r.id));
+const staleRounds = () => S.rounds.filter(r => r.status === 'active' && onCard(r) && isStale(r) && !(S.active && S.active.id === r.id));
+const namesOf = r => { const n = r.players.map(p => pname(p, r)); return n.length <= 2 ? n.join(' & ') : `${n.slice(0, -1).join(', ')} & ${n[n.length - 1]}`; };
 /* ---------- full map ---------- */
 function viewFullMap() {
   const c = S.course; if (!c) return go('home');
@@ -614,17 +625,27 @@ function startRound(pids, startIdx) {
   const c = S.course;
   const holes = c.holes.map((h, i) => { const d = holeData(c, i); return { n: i + 1, hid: h.id, par: h.par, basket: h.basket, dist: r2(d.d || 0), dz: d.dz == null ? null : r2(d.dz) }; });
   const now = Date.now();
-  const LY = curLayout(c); const r = { status: 'active', startedAt: now, updatedAt: now, course: c.name, layout: LY.id, layoutName: LY.name, rev: LY.rev || 1, players: pids, names: Object.fromEntries(pids.map(p => [p, pname(p)])), holes, fp: fingerprint(holes), scores: Object.fromEntries(pids.map(p => [p, holes.map(() => null)])), startHole: startIdx || 0 };
-  const id = uid(); S.active = Object.assign({ id }, r); S.rounds.unshift(clone(S.active));
+  const LY = curLayout(c); const r = { status: 'active', startedAt: now, updatedAt: now, course: c.name, layout: LY.id, layoutName: LY.name, rev: LY.rev || 1, players: pids, names: Object.fromEntries(pids.map(p => [p, pname(p)])), holes, fp: fingerprint(holes), scores: Object.fromEntries(pids.map(p => [p, holes.map(() => null)])), startHole: startIdx || 0, by: meId() || null };
+  const id = uid(); ls.set('dg.started', [id, ...ls.get('dg.started', [])].slice(0, 30)); S.active = Object.assign({ id }, r); S.rounds.unshift(clone(S.active));
   Store.write('rounds', id, r); S.holeIdx = startIdx || 0; haptic(15); go('round');
 }
 let saveT = 0;
-function saveActive(now) {
+// Score taps only send the changed players' scores, so two phones keeping score on the same card don't overwrite each other.
+// Anything structural (finishing, adding a player) writes the whole round.
+const dirty = new Set(); let saveFull = false, saveId = null;
+function saveActive(now, pid) {
   const a = S.active; if (!a) return; a.updatedAt = Date.now();
+  if (pid) dirty.add(pid); else saveFull = true; saveId = a.id;
   const i = S.rounds.findIndex(r => r.id === a.id); if (i >= 0) S.rounds[i] = clone(a);
-  clearTimeout(saveT); const doit = () => Store.write('rounds', a.id, a);
-  if (now) doit(); else saveT = setTimeout(doit, 450);
+  clearTimeout(saveT); if (now) writeActive(); else saveT = setTimeout(writeActive, 450);
 }
+function writeActive() {
+  clearTimeout(saveT); const a = S.active && S.active.id === saveId ? S.active : S.rounds.find(r => r.id === saveId); if (!a) { dirty.clear(); saveFull = false; return; }
+  if (saveFull) Store.write('rounds', a.id, a);
+  else if (dirty.size) Store.patch('rounds', a.id, { scores: Object.fromEntries([...dirty].filter(p => a.scores[p]).map(p => [p, a.scores[p]])), updatedAt: a.updatedAt });
+  dirty.clear(); saveFull = false;
+}
+const flushActive = () => { if (dirty.size || saveFull) writeActive(); };
 
 /* ---------- round ---------- */
 let roundMap = null;
@@ -684,7 +705,7 @@ function leaderOf(tt) { const on = tt.filter(t => t.thru); if (tt.length < 2 || 
 function setScore(pid, v) {
   const r = S.active; if (!r) return; const i = S.holeIdx;
   const arr = r.scores[pid] || (r.scores[pid] = r.holes.map(() => null)); const was = arr[i]; arr[i] = v;
-  haptic(v === 1 ? [30, 40, 60] : 10); saveActive(); updateRound();
+  haptic(v === 1 ? [30, 40, 60] : 10); saveActive(false, pid); updateRound();
   const b = $(`.pc[data-pid="${CSS.escape(pid)}"] .nb.on`); if (b) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
   if (v === 1 && was !== 1) aceBurst(pname(pid, r));
 }
@@ -705,14 +726,14 @@ function scoreTap(pid, d) {
   const r = S.active; if (!r) return; const i = S.holeIdx; const par = r.holes[i].par;
   const arr = r.scores[pid] || (r.scores[pid] = r.holes.map(() => null)); const cur = arr[i];
   arr[i] = cur == null ? (d < 0 ? par - 1 : par) : Math.min(Math.max(cur + d, 1), 20);
-  haptic(arr[i] === 1 ? [30, 40, 60] : 8); saveActive(); updateRound(); if (arr[i] === 1 && cur !== 1) aceBurst(pname(pid, r));
+  haptic(arr[i] === 1 ? [30, 40, 60] : 8); saveActive(false, pid); updateRound(); if (arr[i] === 1 && cur !== 1) aceBurst(pname(pid, r));
   const sn = $(`.pc[data-pid="${CSS.escape(pid)}"] .sn`); if (sn) { sn.classList.remove('pop'); void sn.offsetWidth; sn.classList.add('pop'); }
 }
 function openPicker(pid, rr, ii, after) {
   const r = rr || S.active; const i = ii ?? S.holeIdx; const par = r.holes[i].par; const cur = (r.scores[pid] || [])[i];
   const nums = Array.from({ length: 12 }, (_, k) => k + 1);
   openSheet(`<h2>${esc(pname(pid, r))} · Hole ${i + 1}</h2><p class="muted small">Par ${par}</p><div class="pick">${nums.map(v => `<button class="pk ${scoreClass(v, par)}${v === cur ? ' cur' : ''}" data-v="${v}"><b>${v}</b><span>${scoreName(v, par)}</span></button>`).join('')}</div>${cur != null && !after ? '<button class="btn ghost danger" data-clear style="width:100%;margin-top:10px">Clear score</button>' : ''}`, el => {
-    el.addEventListener('click', e => { const b = e.target.closest('[data-v]'); const cl = e.target.closest('[data-clear]'); if (!b && !cl) return; const was = (r.scores[pid] || [])[i]; (r.scores[pid] = r.scores[pid] || r.holes.map(() => null))[i] = b ? +b.dataset.v : null; haptic(); closeSheet(); if (after) after(); else { saveActive(); updateRound(); if (b && +b.dataset.v === 1 && was !== 1) aceBurst(pname(pid, r)); } });
+    el.addEventListener('click', e => { const b = e.target.closest('[data-v]'); const cl = e.target.closest('[data-clear]'); if (!b && !cl) return; const was = (r.scores[pid] || [])[i]; (r.scores[pid] = r.scores[pid] || r.holes.map(() => null))[i] = b ? +b.dataset.v : null; haptic(); closeSheet(); if (after) after(); else { saveActive(false, pid); updateRound(); if (b && +b.dataset.v === 1 && was !== 1) aceBurst(pname(pid, r)); } });
   }, null, 'compact');
 }
 async function finishRound() {
@@ -865,8 +886,8 @@ function cmHTML(c, noPh) {
 function composer(roundId, ph) {
   const me = meId();
   if (!me) return `<button class="btn wide" data-act="whoami">Add your name to post</button>`;
-  const pend = S.pend[roundId || 'board'] || [];
-  return `<form class="composer" data-round="${esc(roundId || '')}">${pend.length ? `<div class="pend">${pend.map(p => `<span class="pend-i"><img src="${p.url}" alt="Photo to post"><button type="button" data-act="pend-del" data-k="${esc(roundId || 'board')}" data-id="${p.id}" aria-label="Remove photo">${IC.x}</button></span>`).join('')}</div>` : ''}<div class="cmp-row">${avatar(me, null, 'sm')}<label class="attach" aria-label="Add photos">${IC.camera}<input type="file" accept="image/*" multiple hidden></label><textarea rows="1" maxlength="500" placeholder="${esc(pend.length ? 'Add a caption (optional)' : ph)}" aria-label="${esc(ph)}"></textarea><button class="send" type="submit" aria-label="Post">${IC.send}</button></div></form>`;
+  const pend = S.pend[roundId || 'board'] || []; const draft = S.drafts[roundId || 'board'] || '';
+  return `<form class="composer${draft || pend.length ? ' has' : ''}" data-round="${esc(roundId || '')}">${pend.length ? `<div class="pend">${pend.map(p => `<span class="pend-i"><img src="${p.url}" alt="Photo to post"><button type="button" data-act="pend-del" data-k="${esc(roundId || 'board')}" data-id="${p.id}" aria-label="Remove photo">${IC.x}</button></span>`).join('')}</div>` : ''}<div class="cmp-row">${avatar(me, null, 'sm')}<label class="attach" aria-label="Add photos">${IC.camera}<input type="file" accept="image/*" multiple hidden></label><textarea rows="1" maxlength="500" enterkeyhint="send" placeholder="${esc(pend.length ? 'Add a caption (optional)' : ph)}" aria-label="${esc(ph)}">${esc(draft)}</textarea><button class="send" type="submit" aria-label="Post">${IC.send}</button></div></form>`;
 }
 function askName(force) {
   if (S.askedName && !force) return; S.askedName = true;
@@ -1537,13 +1558,18 @@ const ACT = {
   'e-teephoto-del': () => { const e = ED(); const hh = e.work.holes[e.sel.i]; if (!hh || !hh.teePhoto) return; snapshot(); delete hh.teePhoto; changed(); paintPanel(); }, setme: a => { S.me = a.dataset.id; ls.set('dg.me', a.dataset.id); toast('Saved. This phone is yours now.'); render(); },
   'p-rename': a => renamePlayer(a.dataset.id), feedmore: () => { S.feedN = (S.feedN || 20) + 20; render(); },
   'cm-del': async a => { const ok = await ask('Delete this?', '', [{ label: 'Delete', cls: 'danger', v: true }, { label: 'Keep it', v: false }]); if (!ok) return; const cm = S.comments.find(c => c.id === a.dataset.id); (cm && cm.photos || []).forEach(id => Store.removePhoto(id)); Store.remove('comments', a.dataset.id); S.comments = S.comments.filter(c => c.id !== a.dataset.id); render(); },
-  'round-close': () => { saveActive(true); wake(false); go('home'); },
-  setsc: a => setScore(a.dataset.p, +a.dataset.v), 'share-img': a => shareRoundImage(a.dataset.id), help: () => openHelp(), 'guide-hide': () => { ls.set('dg.guideHide', true); const g = $('.guide'); if (g) { g.classList.add('bye'); setTimeout(render, 260); } else render(); },
+  'round-close': () => { flushActive(); wake(false); go('home'); },
+  setsc: a => setScore(a.dataset.p, +a.dataset.v),
+  join: a => { const r = S.rounds.find(x => x.id === a.dataset.id); if (!r) return; const me = meId(); if (!me) { askName(true); return; }
+    if (!r.players.includes(me)) { r.players.push(me); r.names = Object.assign({}, r.names, { [me]: pname(me) }); r.scores[me] = r.holes.map(() => null); r.updatedAt = Date.now(); Store.write('rounds', r.id, r); }
+    ACT.resume(a); toast("You're on the card."); },
+  'stale-discard': async a => { const r = S.rounds.find(x => x.id === a.dataset.id); if (!r) return; const ok = await ask('Discard this round?', `The unfinished round from ${fmtDate(r.startedAt)} and its scores will be deleted.`, [{ label: 'Discard round', cls: 'danger', v: true }, { label: 'Keep it', v: false }]); if (!ok) return; Store.remove('rounds', r.id); S.rounds = S.rounds.filter(x => x.id !== r.id); render(); toast('Round discarded.'); },
+  'stale-finish': a => { const r = S.rounds.find(x => x.id === a.dataset.id); if (!r) return; r.status = 'done'; r.finishedAt = Date.now(); r.updatedAt = Date.now(); Store.write('rounds', r.id, r); S.sumId = r.id; go('summary'); }, 'share-img': a => shareRoundImage(a.dataset.id), help: () => openHelp(), 'guide-hide': () => { ls.set('dg.guideHide', true); const g = $('.guide'); if (g) { g.classList.add('bye'); setTimeout(render, 260); } else render(); },
   'round-menu': () => roundMenu(),
   hole: a => { if (a.dataset.d === 'finish') return finishRound(); changeHole(+a.dataset.d); },
   goto: a => { const j = +a.dataset.i; const d = j - S.holeIdx; if (d) { S.holeIdx = j; haptic(6); paintHole(true, d > 0 ? 1 : -1); updateRound(); maps.forEach(m => m.drawMe()); } },
   sc: a => scoreTap(a.dataset.p, +a.dataset.d), pick: a => openPicker(a.dataset.p),
-  'sum-close': () => { S.rEdit = null; go(S.lastTab || 'home'); },
+  'sum-close': async () => { const f = $('form.composer'); if (composerHas(f) && await sendComposer(f, true)) toast('Comment posted.'); S.rEdit = null; go(S.lastTab || 'home'); },
   'r-edit': () => { const r = S.rounds.find(x => x.id === S.sumId); if (!r) return; S.rEdit = r.id; render(); const sc = $('.card.scroll.editing'); if (sc) sc.scrollIntoView({ block: 'center', behavior: 'smooth' }); },
   'r-editdone': () => { S.rEdit = null; render(); toast('Scores saved.'); },
   'r-pick': a => { const r = S.rounds.find(x => x.id === S.sumId); if (!r) return; openPicker(a.dataset.p, r, +a.dataset.i, () => { r.editedAt = Date.now(); Store.write('rounds', r.id, r); render(); }); },
@@ -1619,17 +1645,21 @@ document.addEventListener('input', ev => {
   changed(); if (editMap) editMap.queue();
 });
 document.addEventListener('focusout', ev => { if (ev.target.closest && ev.target.closest('[data-in]') && S.edit) S.edit._typing = false; if (S.dirtyRender) setTimeout(() => { if (S.dirtyRender && !typing()) { S.dirtyRender = false; render(); } }, 200); });
-document.addEventListener('submit', async ev => {
-  const f = ev.target.closest && ev.target.closest('form.composer'); if (!f) return; ev.preventDefault(); if (f.dataset.busy) return;
+document.addEventListener('submit', ev => { const f = ev.target.closest && ev.target.closest('form.composer'); if (!f) return; ev.preventDefault(); sendComposer(f); });
+const composerHas = f => !!(f && (f.querySelector('textarea').value.trim() || (S.pend[pendKey(f)] || []).length));
+async function sendComposer(f, quiet) {
+  if (f.dataset.busy) return false;
   const ta = f.querySelector('textarea'); const text = ta.value.trim().slice(0, 500); const key = pendKey(f); const pend = S.pend[key] || [];
-  if (!text && !pend.length) return; const me = meId(); if (!me) { askName(true); return; }
+  if (!text && !pend.length) return false; const me = meId(); if (!me) { askName(true); return false; }
   f.dataset.busy = '1'; f.classList.add('busy');
-  try { for (const p of pend) await Store.putPhoto(p.id, p.url); } catch (e) { delete f.dataset.busy; f.classList.remove('busy'); toast('A photo didn\'t upload. Check the connection and try again.'); return; }
+  try { for (const p of pend) await Store.putPhoto(p.id, p.url); } catch (e) { delete f.dataset.busy; f.classList.remove('busy'); toast('A photo didn\'t upload. Check the connection and try again.'); return false; }
   const id = uid(); const c = { round: f.dataset.round || null, pid: me, name: pname(me), text, at: Date.now() }; if (pend.length) c.photos = pend.map(p => p.id);
-  S.comments.unshift(Object.assign({ id }, c)); Store.write('comments', id, c); delete S.pend[key]; ta.value = ''; ta.blur(); S.dirtyRender = false; haptic(12); render();
-});
-document.addEventListener('input', ev => { const t = ev.target; if (t.tagName === 'TEXTAREA' && t.closest('.composer')) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; } });
-document.addEventListener('keydown', ev => { const t = ev.target; if (ev.key === 'Enter' && !ev.shiftKey && t.tagName === 'TEXTAREA' && t.closest('.composer') && matchMedia('(pointer:fine)').matches) { ev.preventDefault(); t.closest('form').requestSubmit(); } });
+  S.comments.unshift(Object.assign({ id }, c)); Store.write('comments', id, c); delete S.pend[key]; delete S.drafts[key]; ta.value = ''; ta.blur(); S.dirtyRender = false; haptic(12); if (!quiet) render();
+  return true;
+}
+document.addEventListener('input', ev => { const t = ev.target; const f = t.closest && t.closest('form.composer'); if (t.tagName === 'TEXTAREA' && f) { t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 160) + 'px'; S.drafts[pendKey(f)] = t.value; f.classList.toggle('has', composerHas(f)); } });
+// The keyboard's Send key (and Enter on a computer) posts. Shift+Enter still starts a new line.
+document.addEventListener('keydown', ev => { const t = ev.target; if (ev.key === 'Enter' && !ev.shiftKey && !ev.isComposing && t.tagName === 'TEXTAREA' && t.closest('.composer')) { ev.preventDefault(); t.closest('form').requestSubmit(); } });
 document.addEventListener('change', ev => {
   const t = ev.target; if (t.id === 'restoreIn' && t.files[0]) return restore(t.files[0]);
   if (t.id === 'teePhotoIn' && t.files[0]) return setTeePhoto(t.files[0]);
@@ -1643,14 +1673,14 @@ async function route() {
   try {
     let tab = (location.hash || '#home').slice(1); tab = OLD_TABS[tab] || tab; if (!TABS.includes(tab)) tab = 'home';
     if (S.view === 'edit' && tab !== 'edit') { const ok = await leaveEdit(); if (!ok) { history.replaceState(null, '', '#edit'); return; } }
-    if (S.view === 'round' && S.active) saveActive(true);
+    if (S.view === 'round' && S.active) flushActive();
     S.lastTab = tab; closeSheet(); go(tab);
   } finally { routing = false; }
 }
 addEventListener('hashchange', route);
 addEventListener('popstate', () => { if (!S.cloud) return; const q = new URLSearchParams(location.search).get('c'); if (q && CODE_RE.test(q) && q !== Store.courseId) location.reload(); });
-addEventListener('pagehide', () => { if (S.active) saveActive(true); });
-document.addEventListener('visibilitychange', () => { if (document.hidden && S.active) saveActive(true); });
+addEventListener('pagehide', () => { if (S.active) flushActive(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden && S.active) flushActive(); });
 
 /* ---------- add to home screen ---------- */
 // Steps for the phone and browser this is open in, plus the others under "Using something else?".
@@ -1735,7 +1765,15 @@ const inviteCard = () => S.cloud && Store.mode === 'cloud' ? `<h2 class="sh">Inv
     course: c => { const first = !S.course; S.course = migrate(c); const upMap = upgradeShapes(S.course), upPar = upgradePar(S.course); if (upMap || upPar) { Store.write('course', 'main', Object.assign(clone(S.course), { updatedAt: Date.now() })); if (upMap) setTimeout(() => toast('The yard map has been redrawn. Your tees and baskets stayed put.'), 600); } S.courseMissing = false; if (!proj && S.course.origin) { proj = makeProj(S.course.origin); ctx.proj = proj; maps.forEach(m => m.renderBase()); } if (S.edit && S.edit.dirty && !first) { S.edit.remote = true; const n = $('#remoteNote'); if (n) n.hidden = false; return; } refresh('course'); },
     players: p => { S.players = p.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)); S.loaded.players = true; refresh('players'); maybeAskName(); },
     comments: cs => { S.comments = cs; refresh('comments'); },
-    rounds: rs => { S.rounds = rs; S.loaded.rounds = true; if (S.active) { const inc = rs.find(r => r.id === S.active.id); if (inc && (inc.updatedAt || 0) > (S.active.updatedAt || 0)) S.active = clone(inc); } refresh('rounds'); },
+    rounds: rs => {
+      S.rounds = rs; S.loaded.rounds = true;
+      if (S.active) {
+        const inc = rs.find(r => r.id === S.active.id);
+        if (inc) { const loc = S.active; const m = clone(inc); dirty.forEach(p => { if (loc.scores[p]) m.scores[p] = loc.scores[p]; }); if (saveFull) Object.assign(m, clone(loc)); S.active = m; const i = rs.indexOf(inc); if (dirty.size || saveFull) S.rounds[i] = clone(m); }
+        if (inc && inc.status === 'done' && S.view === 'round') { S.active = null; wake(false); S.sumId = inc.id; go('summary'); toast('This round was finished on another phone.'); return; }
+      }
+      refresh('rounds');
+    },
     missing: () => { S.courseMissing = true; S.course = null; refresh('course'); },
     status: () => paintSync()
   });

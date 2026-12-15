@@ -74,6 +74,15 @@ Edit > Settings > **Start clean**:
 - **Course** (top left) leaves the round saved. **Menu** (top right) has the scorecard, hide/show the hole map, add a player, help, finish, and delete.
 - After the round, **Share the scorecard** makes a picture of the results to send by text or post.
 
+## Rounds in progress
+- **Resume round** only shows on phones that are on the card (or started the round).
+- Everyone else sees a **Live now** card with **Follow** (watch the scores come in) and **Join the card** (adds them and opens the round at the group's hole).
+- Several phones can keep score on the same card. Each tap only saves that player's scores, so phones don't overwrite each other.
+- A round nobody has touched for 12 hours shows as **Unfinished round** for the people on it, with **Resume**, **Finish it** and **Discard**.
+
+## Comments
+The keyboard's Send key posts, as does the send arrow. If you leave a round's page with **Done** (or the X) while a comment is typed, it gets posted rather than lost. Half-written posts are kept if you switch tabs.
+
 ## Help
 The **Help** button on the Course page (and **Help** in the round menu) covers scoring, getting around, fixing a round and the map. New phones also see a short quick-start card on the Course page until their first round is finished.
 

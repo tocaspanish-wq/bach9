@@ -110,6 +110,21 @@ export const Store = {
       .then(() => { this._inflight--; this._syncState(); })
       .catch(e => { this._inflight--; console.error(e); this.setStatus('error'); });
   },
+  // Merge a few fields into a document instead of replacing it (nested objects merge one level deep, like Firestore's merge).
+  patch(kind, id, data) {
+    data = clone(data);
+    if (this.mode === 'local') {
+      const b = this._local; const cur = (b[kind] = b[kind] || {})[id]; if (!cur) return;
+      for (const [k, v] of Object.entries(data)) cur[k] = v && typeof v === 'object' && !Array.isArray(v) && cur[k] && typeof cur[k] === 'object' ? Object.assign({}, cur[k], v) : v;
+      if (!lsSet(LKEY, b)) this.setStatus('error');
+      this._emitLocal(); return;
+    }
+    if (this.mode !== 'cloud') return;
+    this._inflight++; this._syncState();
+    this._fb.setDoc(this._ref(kind, id), data, { merge: true })
+      .then(() => { this._inflight--; this._syncState(); })
+      .catch(e => { this._inflight--; console.error(e); this.setStatus('error'); });
+  },
   remove(kind, id) {
     if (this.mode === 'local') { const b = this._local; if (b[kind]) delete b[kind][id]; lsSet(LKEY, b); this._emitLocal(); return; }
     if (this.mode !== 'cloud') return;
